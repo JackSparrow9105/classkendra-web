@@ -1,0 +1,1 @@
+var t=`ck.lastStudentBatch`;function r(){try{return localStorage.getItem(t)}catch{return null}}function c(e){try{localStorage.setItem(t,e)}catch{}}export{r as n,c as t};
