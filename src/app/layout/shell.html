@@ -8,24 +8,17 @@
   </div>
 
   <nav class="side-nav">
-    @for (item of nav(); track item.path) {
-      <a [routerLink]="item.path" routerLinkActive="active" #rla="routerLinkActive"
-         [attr.aria-current]="rla.isActive ? 'page' : null">
-        <app-icon [name]="item.icon" />
-        {{ item.label | t }}
-      </a>
-    }
-    @if (!auth.isTeacher()) {
-      <a routerLink="/reports" routerLinkActive="active" #rlr="routerLinkActive"
-         [attr.aria-current]="rlr.isActive ? 'page' : null">
-        <app-icon name="chart" />
-        {{ 'Reports' | t }}
-      </a>
-      <a routerLink="/settings" routerLinkActive="active" #rls="routerLinkActive"
-         [attr.aria-current]="rls.isActive ? 'page' : null">
-        <app-icon name="settings" />
-        {{ 'Settings' | t }}
-      </a>
+    @for (g of sideNav(); track g.title) {
+      <div class="side-group">
+        @if (g.title) { <span class="side-title">{{ g.title | t }}</span> }
+        @for (item of g.items; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" #rla="routerLinkActive"
+             [attr.aria-current]="rla.isActive ? 'page' : null">
+            <app-icon [name]="item.icon" />
+            {{ item.label | t }}
+          </a>
+        }
+      </div>
     }
   </nav>
 
@@ -33,6 +26,13 @@
     <a class="trial" routerLink="/plans">
       <app-icon name="crown" [size]="18" />
       <span>{{ 'Free trial · {n} days left' | t: { n: centre.trialDaysLeft() ?? 0 } }}</span>
+    </a>
+  }
+  @if (auth.isOwner() && (centre.renewSoon() || centre.planEnded())) {
+    <!-- Paid plan ends within 7 days (also sent on WhatsApp 7 and 1 days before), or has ended. -->
+    <a class="trial" routerLink="/plans" [queryParams]="{ renew: 1 }">
+      <app-icon name="crown" [size]="18" />
+      <span>{{ centre.planEnded() ? ('Plan ended · Renew' | t) : ('Plan ends in {n} days · Renew' | t: { n: planDaysText() }) }}</span>
     </a>
   }
   @if (auth.isOwner() && centre.isFree()) {
@@ -54,8 +54,8 @@
   <router-outlet />
 </main>
 
-<nav class="bottom" aria-label="Main" [style.grid-template-columns]="'repeat(' + nav().length + ', minmax(0, 1fr))'">
-  @for (item of nav(); track item.path) {
+<nav class="bottom" aria-label="Main" [style.grid-template-columns]="'repeat(' + bottomNav().length + ', minmax(0, 1fr))'">
+  @for (item of bottomNav(); track item.path) {
     <a [routerLink]="item.path" routerLinkActive="active" #rlb="routerLinkActive"
        [attr.aria-current]="rlb.isActive ? 'page' : null">
       <app-icon [name]="item.icon" [size]="22" />

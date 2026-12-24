@@ -99,8 +99,12 @@
           "defaultConfiguration": "development"
         },
         "deploy": {
-          "builder": "angular-cli-ghpages:deploy"
-        }
+  "builder": "angular-cli-ghpages:deploy",
+  "options": {
+    "baseHref": "/",
+    "cname": "app.classkendra.com"
+  }
+}
       }
     }
   }

@@ -5,12 +5,25 @@ import { Icon } from './icon';
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   readonly message = signal<string | null>(null);
+  /** The message is about something that went wrong. */
+  readonly isError = signal(false);
   private timer?: ReturnType<typeof setTimeout>;
 
-  show(message: string): void {
+  /** ms: how long it stays (longer for a message with something to read). */
+  show(message: string, ms = 2600): void {
+    this.open(message, ms, false);
+  }
+
+  /** Something failed: no tick, and it stays longer. */
+  error(message: string, ms = 7000): void {
+    this.open(message, ms, true);
+  }
+
+  private open(message: string, ms: number, isError: boolean): void {
     clearTimeout(this.timer);
+    this.isError.set(isError);
     this.message.set(message);
-    this.timer = setTimeout(() => this.message.set(null), 2600);
+    this.timer = setTimeout(() => this.message.set(null), ms);
   }
 }
 
@@ -20,8 +33,8 @@ export class ToastService {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (toast.message(); as msg) {
-      <div class="toast" role="status">
-        <app-icon name="check" [size]="18" [stroke]="2.2" />
+      <div class="toast" [class.bad]="toast.isError()" [attr.role]="toast.isError() ? 'alert' : 'status'">
+        <app-icon [name]="toast.isError() ? 'info' : 'check'" [size]="18" [stroke]="2.2" />
         <span>{{ msg }}</span>
       </div>
     }
@@ -46,6 +59,7 @@ export class ToastService {
       box-shadow: 0 8px 24px rgba(14, 19, 37, 0.2);
       animation: rise 0.2s ease-out;
     }
+    .toast.bad { background: var(--warn-dark); }
     @keyframes rise {
       from { opacity: 0; transform: translate(-50%, 8px); }
       to { opacity: 1; transform: translate(-50%, 0); }

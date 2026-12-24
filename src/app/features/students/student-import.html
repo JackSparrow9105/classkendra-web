@@ -21,6 +21,9 @@
   </div>
 
   @switch (method()) {
+    @case ('table') {
+      <button type="button" class="btn btn-primary lg block" (click)="next()">Open the table</button>
+    }
     @case ('manual') {
       <button type="button" class="btn btn-primary lg block" (click)="next()">Add first student</button>
     }

@@ -99,8 +99,23 @@ export class MockDb {
     this.save();
   }
 
+  /** Room for one more WhatsApp message? (The API counts the trial's 500 over the whole trial, paid plans per month.) */
+  canSendMessage(): boolean {
+    const c = this.state.centre;
+    return !c || !c.messageLimit || c.messagesUsed < c.messageLimit;
+  }
+
+  /** What the API says when the messages are used up. */
+  messageLimitText(): string {
+    const c = this.state.centre;
+    return c?.plan === 'Trial'
+      ? `Your free trial's ${c.messageLimit.toLocaleString('en-IN')} WhatsApp messages are used up. Choose a plan to keep sending messages.`
+      : "This month's WhatsApp messages are used up. Upgrade your plan to send more.";
+  }
+
   /** Adds a row to the WhatsApp outbox. The API's Hangfire job sends it and the provider webhook updates the status. */
   logMessage(m: { studentId: string | null; recipientName: string; phone: string; type: MessageType; text: string }, at = new Date()): void {
+    if (!this.canSendMessage()) return;   // limit reached: not queued, like the API
     const now = at.toISOString();
     this.state.messages.push({ id: this.id('msg'), ...m, status: 'Queued', error: null, createdAt: now, updatedAt: now });
     if (this.state.centre) this.state.centre.messagesUsed++;

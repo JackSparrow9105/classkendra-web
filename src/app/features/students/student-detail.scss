@@ -185,3 +185,4 @@ fieldset.plain {
 .cal-day.empty { background: none; }
 .cal-day.present { background: var(--ok-tint); color: var(--ok-dark); font-weight: 700; }
 .cal-day.absent { background: var(--warn-tint); color: var(--warn-dark); font-weight: 700; }
+.cal-day.late { background: #ffe9b8; color: #6b4300; font-weight: 700; }

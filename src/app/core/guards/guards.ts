@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 /** Where a signed-in user starts. */
@@ -72,4 +73,15 @@ export const teacherGuard: CanActivateFn = () => {
 export const staffMemberGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.isOwner() ? inject(Router).parseUrl('/staff-attendance') : true;
+};
+
+/** ClassKendra admins only (the API's Admin:Phones). Asks the API again in case the saved user is from before. */
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (auth.user()?.isAdmin) return true;
+  return auth.reloadUser().pipe(
+    map((u) => (u.isAdmin ? true : router.parseUrl('/settings'))),
+    catchError(() => of(router.parseUrl('/settings'))),
+  );
 };

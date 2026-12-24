@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Concession, ConcessionReason, FeeDueView, FeeHead, LeftReason, RefundMode, StudentFeeHistory, Student, StudentAttendance, UpcomingFee } from '../../core/models/models';
+import { Concession, ConcessionReason, FeeDueView, FeeHead, LeftReason, RefundMode, StudentFeeHistory, Student, StudentAttendance, StudentTransport, UpcomingFee } from '../../core/models/models';
 import { CONCESSION_REASONS, describeConcession } from '../../core/fees/concessions';
 import { FeeService } from '../../core/services/fee.service';
 import { StudentService } from '../../core/services/student.service';
@@ -77,7 +77,7 @@ export class StudentDetail {
   protected readonly thisMonth = monthKey();
   private readonly attMonth = signal(monthKey());
   protected readonly weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  protected readonly monthPresent = computed(() => this.attendance()?.days.filter((d) => d.status === 'Present').length ?? 0);
+  protected readonly monthPresent = computed(() => this.attendance()?.days.filter((d) => d.status !== 'Absent').length ?? 0);
   /** The month as a Monday-first grid: null = blank cell before the 1st. */
   protected readonly calendar = computed(() => {
     const a = this.attendance();
@@ -145,6 +145,57 @@ export class StudentDetail {
   protected readonly initials = initials;
 
   protected readonly openDues = computed(() => this.data()?.dues.filter((d) => d.status !== 'Paid') ?? []);
+
+  // ---------- transport (schools) ----------
+  /** The school has a transport fee: show the Transport section. */
+  protected readonly hasTransportFee = computed(() => this.heads().some((h) => h.transport));
+  protected readonly transport = signal<StudentTransport[]>([]);
+  /** Running now or starting later (no end date, or ending today or later). */
+  protected readonly currentTransport = computed(() => this.transport().find((t) => !t.endDate || t.endDate >= isoDate()) ?? null);
+  protected readonly pastTransport = computed(() => this.transport().filter((t) => t !== this.currentTransport()));
+  protected readonly transportSheet = signal<'start' | 'distance' | 'stop' | null>(null);
+  protected readonly tDate = signal(isoDate());
+  protected readonly tKm = signal('');
+  protected readonly tMonth = signal(monthKey());
+  protected readonly tError = signal('');
+
+  protected openTransport(mode: 'start' | 'distance' | 'stop'): void {
+    this.tDate.set(isoDate());
+    this.tMonth.set(monthKey());
+    this.tKm.set(mode === 'distance' && this.currentTransport()?.distanceKm != null ? String(this.currentTransport()!.distanceKm) : '');
+    this.tError.set('');
+    this.transportSheet.set(mode);
+  }
+
+  protected setTKm(v: string): void {
+    this.tKm.set(String(v ?? '').replace(/[^\d.]/g, '').slice(0, 5));
+  }
+
+  protected saveTransport(): void {
+    const mode = this.transportSheet();
+    if (!mode) return;
+    const km = this.tKm() === '' ? undefined : Number(this.tKm());
+    if (mode === 'distance' && km === undefined) {
+      this.tError.set('Enter the new distance in km.');
+      return;
+    }
+    const req = mode === 'start' ? { startDate: this.tDate(), distanceKm: km }
+      : mode === 'distance' ? { distanceKm: km, fromMonth: this.tMonth() }
+      : { endDate: this.tDate() };
+    this.busy.set(true);
+    this.students.changeTransport(this.id(), mode, req).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.transportSheet.set(null);
+        this.toast.show(mode === 'start' ? 'Transport started' : mode === 'distance' ? 'Distance updated' : 'Transport stopped');
+        this.load(this.id());
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.tError.set(errorMessage(e));
+      },
+    });
+  }
 
   constructor() {
     effect(() => {
@@ -351,7 +402,7 @@ export class StudentDetail {
       },
       error: (e) => {
         this.busy.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }
@@ -389,7 +440,10 @@ export class StudentDetail {
   protected remind(): void {
     const d = this.data();
     if (!d) return;
-    this.fees.remind([d.student.id]).subscribe(() => this.toast.show(`Reminder sent to ${d.student.name}'s parent`));
+    this.fees.remind([d.student.id]).subscribe({
+      next: () => this.toast.show(`Reminder sent to ${d.student.name}'s parent`),
+      error: (e) => this.toast.error(errorMessage(e), 7000),   // e.g. the free trial's messages are used up
+    });
   }
 
   protected onPaid(changed: boolean): void {
@@ -460,5 +514,6 @@ export class StudentDetail {
       error: () => this.router.navigateByUrl('/students'),
     });
     this.fees.upcoming(id).subscribe({ next: (u) => this.upcoming.set(u), error: () => this.upcoming.set([]) });
+    this.students.transport(id).subscribe({ next: (t) => this.transport.set(t), error: () => this.transport.set([]) });
   }
 }

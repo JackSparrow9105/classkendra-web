@@ -13,6 +13,7 @@ import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { monthKey, monthName, rupees } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
+import { TransportSettings } from './transport-settings';
 
 type ReminderKey = 'remindBefore' | 'remindOnDue' | 'remindAfter';
 
@@ -35,13 +36,15 @@ interface HeadDraft {
   amounts: Record<string, string>;
   /** The admission fee (one-time, new admissions only), shown in its own card. */
   admission: boolean;
+  /** Schools: the transport fee (always opted-in and monthly; priced by the transport settings). */
+  transport: boolean;
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 @Component({
   selector: 'app-fee-setup',
-  imports: [FormsModule, RouterLink, Icon, NgTemplateOutlet],
+  imports: [FormsModule, RouterLink, Icon, NgTemplateOutlet, TransportSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './fee-setup.html',
   styleUrl: './fees.scss',
@@ -120,6 +123,20 @@ export class FeeSetup {
     this.heads.update((list) => list.map((h) => (h.key === key ? { ...h, ...patch } : h)));
   }
 
+  /** Only one fee can be the transport fee; it is always opted-in and monthly. */
+  protected setTransport(key: string, on: boolean): void {
+    this.heads.update((list) =>
+      list.map((h) =>
+        h.key === key
+          ? { ...h, transport: on, ...(on ? { optional: true, frequency: 'Monthly' as FeeFrequency } : {}) }
+          : on ? { ...h, transport: false } : h,
+      ),
+    );
+  }
+
+  /** The saved transport fee (transport rates can be set once it is saved). */
+  protected readonly savedTransport = computed(() => this.heads().find((h) => h.transport && h.id) ?? null);
+
   protected setAmount(head: HeadDraft, groupKey: string | null, value: string): void {
     const digits = String(value ?? '').replace(/\D/g, '').slice(0, 6);
     if (groupKey === null) this.updateHead(head.key, { amount: digits });
@@ -172,6 +189,18 @@ export class FeeSetup {
     this.settings.update((s) => ({ ...s, ...patch }));
   }
 
+  /** Fees the sibling discount applies to. None ticked = every fee. */
+  protected readonly siblingHeadIds = computed(() => {
+    const s = this.settings();
+    return s.siblingDiscountHeadIds ?? (s.siblingDiscountHeadId ? [s.siblingDiscountHeadId] : []);
+  });
+
+  protected toggleSiblingHead(id: string): void {
+    const ids = this.siblingHeadIds();
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+    this.setLate({ siblingDiscountHeadIds: next, siblingDiscountHeadId: next.length === 1 ? next[0] : null });
+  }
+
   protected num(v: string): number {
     return Number(String(v ?? '').replace(/\D/g, '').slice(0, 7)) || 0;
   }
@@ -192,7 +221,7 @@ export class FeeSetup {
     const heads = this.heads()
       .filter((h) => h.name.trim())
       .map((h) => this.fromDraft(h));
-    const charged = heads.filter((h) => Object.values(h.amounts).some((a) => a > 0));
+    const charged = heads.filter((h) => h.transport || Object.values(h.amounts).some((a) => a > 0));
     if (this.heads().some((h) => !h.name.trim())) {
       this.error.set('Give every fee a name, or remove the empty one.');
       return;
@@ -208,7 +237,8 @@ export class FeeSetup {
     }
     this.error.set('');
     this.busy.set(true);
-    this.fees.saveSetup({ settings: this.settings(), heads }).subscribe({
+    const settings = { ...this.settings(), siblingDiscountHeadIds: this.siblingHeadIds() };
+    this.fees.saveSetup({ settings, heads }).subscribe({
       next: () => {
         this.toast.show('Fees saved. Reminders are on.');
         this.router.navigateByUrl('/dashboard');
@@ -224,13 +254,13 @@ export class FeeSetup {
     if (!this.labels.isSchool()) return [this.blank('Tuition fee', 'Monthly', false, false)];
     return [
       this.blank('Tuition fee', 'Monthly', false, false),
-      this.blank('Transport', 'Monthly', true, true),
+      { ...this.blank('Transport', 'Monthly', true, true), transport: true },
       this.blank('Annual fee', 'Yearly', false, false),
     ];
   }
 
   private blank(name: string, frequency: FeeFrequency, optional: boolean, sameForAll: boolean): HeadDraft {
-    return { key: `k${this.keySeq++}`, id: '', name, frequency, optional, sameForAll, amount: '', amounts: {}, admission: false };
+    return { key: `k${this.keySeq++}`, id: '', name, frequency, optional, sameForAll, amount: '', amounts: {}, admission: false, transport: false };
   }
 
   private toDraft(h: FeeHead): HeadDraft {
@@ -251,6 +281,7 @@ export class FeeSetup {
       amount: same ? String(values[0]) : '',
       amounts,
       admission: !!h.admissionFee,
+      transport: !!h.transport,
     };
   }
 
@@ -262,6 +293,8 @@ export class FeeSetup {
     }
     return h.admission
       ? { id: h.id, name: h.name.trim() || 'Admission fee', frequency: 'OneTime', optional: false, amounts, admissionFee: true }
-      : { id: h.id, name: h.name.trim(), frequency: h.frequency, optional: h.optional, amounts };
+      : h.transport
+        ? { id: h.id, name: h.name.trim(), frequency: 'Monthly', optional: true, amounts, transport: true }
+        : { id: h.id, name: h.name.trim(), frequency: h.frequency, optional: h.optional, amounts };
   }
 }

@@ -29,6 +29,18 @@ export class CentreService {
     const c = this.centre();
     return c?.plan === 'Trial' ? Math.max(0, daysBetween(isoDate(), c.trialEndsOn)) : null;
   });
+  /** Paid plan: days until its last day (negative in the 3 grace days after it). Null when not on a paid plan. */
+  readonly planDaysLeft = computed(() => {
+    const c = this.centre();
+    return c?.planState === 'Active' && c.planEndsOn ? daysBetween(isoDate(), c.planEndsOn) : null;
+  });
+  /** Paid plan ends within 7 days (or is in its grace days): show "Renew" in the menu and dashboard. */
+  readonly renewSoon = computed(() => {
+    const d = this.planDaysLeft();
+    return d !== null && d <= 7;
+  });
+  /** Trial or paid plan has ended (read-only until renewed). */
+  readonly planEnded = computed(() => this.centre()?.planState === 'Expired');
 
   /** GET /centre */
   load(): Observable<Centre | null> {

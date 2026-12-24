@@ -152,3 +152,24 @@ fieldset.plain {
 .danger {
   color: var(--warn);
 }
+
+/* Adding sections to a class: one row per student with the section chips */
+.split-list {
+  max-height: 50vh;
+  overflow-y: auto;
+
+  .list-row {
+    gap: 12px;
+  }
+
+  .split-pick {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+
+    .chip {
+      min-width: 40px;
+      justify-content: center;
+    }
+  }
+}

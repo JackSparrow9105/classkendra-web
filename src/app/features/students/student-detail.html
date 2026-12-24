@@ -234,6 +234,53 @@
           </section>
         }
 
+        @if (hasTransportFee()) {
+          <section class="stack">
+            <div class="section-title">
+              <h2 class="h2">Transport</h2>
+              @if (d.student.active && !currentTransport()) {
+                <button type="button" class="btn btn-ghost sm" (click)="openTransport('start')"><app-icon name="plus" [size]="16" [stroke]="2" /> Start</button>
+              }
+            </div>
+            @if (currentTransport(); as t) {
+              <div class="card stack" style="gap: 10px">
+                <div class="list-row" style="padding: 0">
+                  <div class="list-main">
+                    <span class="list-title">
+                      {{ t.distanceKm != null ? t.distanceKm + ' km' : 'Distance not set' }}{{ t.slab ? ' · ' + t.slab : '' }}{{ t.monthlyAmount ? ' · ' + rupees(t.monthlyAmount) + ' a month' : '' }}
+                    </span>
+                    <span class="list-sub">
+                      {{ t.startDate > today ? 'Starts' : 'Since' }} {{ niceDate(t.startDate) }}{{ t.endDate ? ' · until ' + niceDate(t.endDate) : '' }}
+                    </span>
+                  </div>
+                </div>
+                @if (d.student.active) {
+                  <div class="row" style="gap: 8px">
+                    <button type="button" class="btn btn-outline sm" (click)="openTransport('distance')">Change distance</button>
+                    @if (!t.endDate) {
+                      <button type="button" class="btn btn-ghost sm" (click)="openTransport('stop')">Stop transport</button>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="muted empty-line">Not using school transport.</p>
+            }
+            @if (pastTransport().length > 0) {
+              <div class="card card--list">
+                @for (p of pastTransport(); track p.id) {
+                  <div class="list-row">
+                    <div class="list-main">
+                      <span class="list-title">{{ niceDate(p.startDate) }} – {{ p.endDate ? niceDate(p.endDate) : 'now' }}</span>
+                      <span class="list-sub">{{ p.distanceKm != null ? p.distanceKm + ' km' : 'No distance' }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
         <section class="stack">
           <div class="section-title">
             <h2 class="h2">Discounts</h2>
@@ -295,7 +342,7 @@
             <div class="card stat">
               <span class="stat-label">This session</span>
               <span class="stat-value" [class.warn-text]="a.percent !== null && a.percent < 75">{{ a.percent === null ? '—' : a.percent + '%' }}</span>
-              <span class="stat-note">{{ a.present }} present · {{ a.absent }} absent · since {{ niceDate(a.since) }}</span>
+              <span class="stat-note">{{ a.present }} present · {{ a.absent }} absent@if (a.late) { · {{ a.late }} late } · since {{ niceDate(a.since) }}</span>
             </div>
             <div class="card stat">
               <span class="stat-label">{{ monthName(a.month) }}</span>
@@ -312,12 +359,12 @@
           <div class="cal" role="grid" [attr.aria-label]="'Attendance in ' + monthName(a.month)">
             @for (w of weekdays; track w) { <span class="cal-head">{{ w }}</span> }
             @for (c of calendar(); track $index) {
-              <span class="cal-day" [class.present]="c?.status === 'Present'" [class.absent]="c?.status === 'Absent'" [class.empty]="!c">
+              <span class="cal-day" [class.present]="c?.status === 'Present'" [class.late]="c?.status === 'Late'" [class.absent]="c?.status === 'Absent'" [class.empty]="!c">
                 {{ c?.day ?? '' }}
               </span>
             }
           </div>
-          <span class="muted small">Green = present, orange = absent. Days with no register (holidays, no class) are blank.</span>
+          <span class="muted small">Green = present, yellow = late, orange = absent. Days with no register (holidays, no class) are blank.</span>
 
           @if (a.recentAbsences.length) {
             <section class="stack">
@@ -557,6 +604,43 @@
       <p class="muted small">Unpaid fees are updated straight away. Fees already paid (even partly) stay as they are.</p>
       @if (discountError()) { <div class="note warn" role="alert">{{ discountError() }}</div> }
       <button type="submit" class="btn btn-primary lg block" [disabled]="busy()">Add discount</button>
+    </form>
+  </app-bottom-sheet>
+}
+
+@if (transportSheet(); as mode) {
+  <app-bottom-sheet [title]="mode === 'start' ? 'Start transport' : mode === 'distance' ? 'Change distance' : 'Stop transport'"
+                    (closed)="transportSheet.set(null)">
+    <form class="stack" (ngSubmit)="saveTransport()" novalidate style="gap: 14px">
+      @if (mode === 'start' || mode === 'stop') {
+        <div class="field">
+          <label class="label" for="t-date">{{ mode === 'start' ? 'First day on transport' : 'Last day on transport' }}</label>
+          <input id="t-date" name="date" class="input" type="date" [ngModel]="tDate()" (ngModelChange)="tDate.set($event)">
+        </div>
+      }
+      @if (mode === 'start' || mode === 'distance') {
+        <div class="field">
+          <label class="label" for="t-km">Distance from school (km)</label>
+          <input id="t-km" name="km" class="input" type="text" inputmode="decimal" placeholder="e.g. 4.5" [ngModel]="tKm()" (ngModelChange)="setTKm($event)">
+        </div>
+      }
+      @if (mode === 'distance') {
+        <div class="field">
+          <label class="label" for="t-month">From</label>
+          <input id="t-month" name="month" class="input" type="month" [min]="thisMonth" [ngModel]="tMonth()" (ngModelChange)="tMonth.set($event || thisMonth)">
+        </div>
+      }
+      <p class="muted small">
+        @switch (mode) {
+          @case ('start') { Starting mid-month: only the days left in that month are charged, with next month's fees. A start date in an earlier month bills the months missed. }
+          @case ('distance') { Applies from the 1st of that month. This month's bill is updated if nothing is paid on it yet; earlier bills never change. }
+          @case ('stop') { The month transport stops in is charged in full. Unpaid transport fees for later months are cancelled. }
+        }
+      </p>
+      @if (tError()) { <div class="note warn" role="alert">{{ tError() }}</div> }
+      <button type="submit" class="btn btn-primary lg block" [disabled]="busy()">
+        {{ mode === 'start' ? 'Start transport' : mode === 'distance' ? 'Save distance' : 'Stop transport' }}
+      </button>
     </form>
   </app-bottom-sheet>
 }

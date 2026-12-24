@@ -39,13 +39,19 @@
       }
     </div>
 
-    @if (tab() === 'Paid') {
+    @if (failed()) {
+    <div class="card stack" role="alert" style="align-items: center; text-align: center; padding: 28px">
+      <strong>{{ "Couldn't load fees" | t }}</strong>
+      <span class="muted">{{ 'Check your internet connection and try again.' | t }}</span>
+      <button type="button" class="btn btn-primary" (click)="load()">{{ 'Try again' | t }}</button>
+    </div>
+    } @else if (tab() === 'Paid') {
       <div class="total-strip ok"><span>Collected in {{ monthName(month()) }}</span><strong>{{ rupees(paidTotal()) }}</strong></div>
     } @else if (pendingCount() > 0) {
       <div class="total-strip"><span>Pending · {{ pendingCount() }} students</span><strong>{{ rupees(pendingTotal()) }}</strong></div>
     }
 
-    @if (!loading() && rows().length === 0) {
+    @if (!loading() && !failed() && rows().length === 0) {
       <div class="card stack" style="align-items: center; text-align: center; padding: 28px">
         <strong>{{ tab() === 'Pending' ? 'Nothing pending' : 'No fees here yet' }}</strong>
         <span class="muted">{{ tab() === 'Pending' ? 'Every family has paid up to ' + monthName(month()) + '.' : 'Try another tab or month.' }}</span>
@@ -77,7 +83,7 @@
   }
 </div>
 
-@if (settings() && tab() !== 'Paid' && pendingCount() > 0) {
+@if (settings() && !failed() && tab() !== 'Paid' && pendingCount() > 0) {
   <div class="action-bar">
     <div class="action-inner">
       <button type="button" class="btn btn-dark lg block" [disabled]="reminding()" (click)="remindAll()">

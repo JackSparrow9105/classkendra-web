@@ -193,9 +193,12 @@ export class PaymentSheet implements OnInit {
   }
 
   protected remind(): void {
-    this.fees.remind([this.studentId()]).subscribe(() => {
-      this.toast.show(`Reminder sent to ${this.studentName()}'s parent`);
-      this.closed.emit(true);
+    this.fees.remind([this.studentId()]).subscribe({
+      next: () => {
+        this.toast.show(`Reminder sent to ${this.studentName()}'s parent`);
+        this.closed.emit(true);
+      },
+      error: (e) => this.toast.error(errorMessage(e), 7000),   // e.g. the free trial's messages are used up
     });
   }
 

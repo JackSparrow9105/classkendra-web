@@ -23,6 +23,22 @@
     </div>
   }
 
+  @if (usage(); as u) {
+    <div class="note" [class.warn]="u.usedUp">
+      <app-icon name="info" [size]="18" />
+      <span>
+        @if (u.trial) {
+          Free trial: {{ u.used }} of {{ u.limit }} WhatsApp messages used.
+          @if (u.usedUp) { New reminders, receipts and alerts are not sent on WhatsApp until you choose a plan. }
+        } @else {
+          {{ u.used }} of {{ u.limit }} WhatsApp messages used this month.
+          @if (u.usedUp) { New messages are not sent until the 1st, or upgrade your plan. }
+        }
+        @if (auth.isOwner() && (u.usedUp || u.trial)) { <a routerLink="/plans">See plans</a> }
+      </span>
+    </div>
+  }
+
   @if (studentId()) {
     <div class="note">
       <app-icon name="info" [size]="18" />

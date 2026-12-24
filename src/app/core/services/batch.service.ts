@@ -8,6 +8,16 @@ import { AuthService } from './auth.service';
 
 export type BatchInput = Omit<Batch, 'id'>;
 
+/** Adding sections to a class that had none: the sections, and where each student goes (studentId → section). */
+export interface SplitSectionsRequest {
+  sections: { section: string; name: string }[];
+  assignments: Record<string, string>;
+}
+export interface SplitSectionsResult {
+  batches: Batch[];
+  moved: number;
+}
+
 /** Batches (coaching) and class-sections (school) share this service and the /batches endpoints. */
 @Injectable({ providedIn: 'root' })
 export class BatchService {
@@ -42,6 +52,50 @@ export class BatchService {
     const batch: Batch = { id, ...input };
     this.mock.update((s) => (s.batches = s.batches.map((b) => (b.id === id ? batch : b))));
     return this.mock.respond(batch);
+  }
+
+  /**
+   * POST /batches/{id}/sections — a class without sections ("Class 1") becomes "Class 1 · A", "Class 1 · B"…
+   * The first section keeps the class itself; the others get the same fees and teachers. Every student must
+   * be given a section.
+   */
+  splitSections(id: string, req: SplitSectionsRequest): Observable<SplitSectionsResult> {
+    if (!environment.useMock) return this.api.post<SplitSectionsResult>(`batches/${id}/sections`, req);
+    const s0 = this.mock.snapshot;
+    const batch = s0.batches.find((b) => b.id === id);
+    if (!batch) return this.mock.fail('That class no longer exists.');
+    if (batch.section) return this.mock.fail(`${batch.name} already has a section.`);
+    const sections = [...req.sections].sort((a, b) => a.section.localeCompare(b.section));
+    if (!sections.length) return this.mock.fail('Pick at least one section.');
+    const taken = sections.find((x) => s0.batches.some((b) => b.id !== id && b.name.toLowerCase() === x.name.toLowerCase()));
+    if (taken) return this.mock.fail(`${taken.name} already exists.`);
+    const students = s0.students.filter((st) => st.batchId === id && st.active);
+    const missing = students.filter((st) => !sections.some((x) => x.section === req.assignments[st.id])).length;
+    if (missing) return this.mock.fail(`Pick a section for every student (${missing} left).`);
+
+    const created: Batch[] = [];
+    let moved = 0;
+    this.mock.update((s) => {
+      const [first, ...rest] = sections;
+      const kept: Batch = { ...batch, section: first!.section, name: first!.name };
+      s.batches = s.batches.map((b) => (b.id === id ? kept : b));
+      created.push(kept);
+      const ids: Record<string, string> = { [first!.section]: id };
+      for (const x of rest) {
+        const nb: Batch = { ...batch, id: this.mock.id('bat'), section: x.section, name: x.name };
+        s.batches.push(nb);
+        created.push(nb);
+        ids[x.section] = nb.id;
+        for (const h of s.heads) if (h.amounts[id] != null) h.amounts[nb.id] = h.amounts[id]!;
+        s.staff.forEach((m) => { if (m.batchIds.includes(id)) m.batchIds.push(nb.id); });
+      }
+      for (const st of s.students) {
+        if (st.batchId !== id || !st.active) continue;
+        const to = ids[req.assignments[st.id]!]!;
+        if (to !== id) { st.batchId = to; moved++; }
+      }
+    });
+    return this.mock.respond({ batches: created, moved });
   }
 
   /** DELETE /batches/{id} — the API should refuse if students are still in it. */

@@ -1,300 +1,262 @@
 <div class="page dash">
   <header class="page-head">
     <div class="hello">
-      <span class="muted">{{ greeting | t }}<span class="desk-inline"> · {{ today }}</span></span>
-      <h1 class="page-title">{{ centre.centre()?.name }}</h1>
+      <h1 class="page-title">{{ greeting | t }}@if (firstName()) {, {{ firstName() }}}</h1>
+      <span class="muted desk-date">{{ today }}</span>
+      <span class="muted mobile-only school">{{ centre.centre()?.name }}</span>
     </div>
     <div class="row head-actions">
       @if (centre.trialDaysLeft() !== null) {
         <a routerLink="/plans" class="trial-pill mobile-only">
           <app-icon name="crown" [size]="16" /> {{ '{n} days left' | t: { n: centre.trialDaysLeft() ?? 0 } }}
         </a>
+      } @else if (auth.isOwner() && (centre.renewSoon() || centre.planEnded())) {
+        <!-- Paid plan ends within 7 days, or the plan has ended: one tap to renew. -->
+        <a routerLink="/plans" [queryParams]="{ renew: 1 }" class="trial-pill mobile-only">
+          <app-icon name="crown" [size]="16" /> {{ (centre.planEnded() ? 'Plan ended · Renew' : 'Renew plan') | t }}
+        </a>
       }
-      <a routerLink="/settings" class="icon-btn mobile-only" [attr.aria-label]="'Settings' | t"><app-icon name="settings" /></a>
-      <a routerLink="/attendance" class="btn btn-outline head-btn desk-flex">{{ 'Mark attendance' | t }}</a>
-      <a routerLink="/fees" class="btn btn-primary head-btn desk-flex">+ {{ 'Collect fee' | t }}</a>
+      @if (setupDone()) {
+        <a routerLink="/fees" class="btn btn-primary desk-flex">{{ 'Collect fee' | t }}</a>
+      }
     </div>
   </header>
 
   @if (auth.role() === 'Staff') { <app-staff-checkin-card /> }
 
-  @if (data(); as d) {
+  @if (failed()) {
+    <section class="card load-failed" role="alert">
+      <strong>{{ "Couldn't load your dashboard" | t }}</strong>
+      <span class="muted">{{ 'Check your internet connection and try again.' | t }}</span>
+      <button type="button" class="btn btn-primary" (click)="load()">{{ 'Try again' | t }}</button>
+    </section>
+  } @else if (data(); as d) {
     @if (!setupDone()) {
-      <section class="card get-started" aria-labelledby="gs-title">
-        <h2 id="gs-title">{{ 'Finish setting up' | t }}</h2>
-        <p class="page-sub">{{ 'Two quick steps and reminders start going out by themselves.' | t }}</p>
+      <div class="setup-row">
+        <section class="card get-started" aria-labelledby="gs-title">
+          <h2 id="gs-title">{{ 'Finish setting up' | t }}</h2>
+          <p class="page-sub">{{ 'Two quick steps and reminders start going out by themselves.' | t }}</p>
+          <div class="setup-bar" aria-hidden="true">
+            <span class="on"></span><span class="on"></span>
+            <span [class.on]="d.studentCount > 0"></span><span [class.on]="d.feesConfigured"></span>
+          </div>
 
-        <a class="task" routerLink="/students/import" [class.done]="d.studentCount > 0">
-          <span class="task-icon">
-            @if (d.studentCount > 0) { <app-icon name="check" [size]="18" [stroke]="2.2" /> } @else { 1 }
-          </span>
-          <span class="task-text">
-            <strong>{{ 'Add your students' | t }}</strong>
-            <span>
-              @if (d.studentCount > 0) { {{ d.studentCount }} added · add more any time }
-              @else { Name, parent's WhatsApp number and {{ labels.l().groupLower }} }
+          <a class="task" routerLink="/students/import" [class.done]="d.studentCount > 0">
+            <span class="task-icon">
+              @if (d.studentCount > 0) { <app-icon name="check" [size]="18" [stroke]="2.2" /> } @else { 1 }
             </span>
-          </span>
-          <app-icon name="chevron-right" [size]="18" />
-        </a>
+            <span class="task-text">
+              <strong>{{ 'Add your students' | t }}</strong>
+              <span>
+                @if (d.studentCount > 0) { {{ d.studentCount }} added · add more any time }
+                @else { Name, parent's WhatsApp number and {{ labels.l().groupLower }} }
+              </span>
+            </span>
+            <app-icon name="chevron-right" [size]="18" />
+          </a>
 
-        <a class="task" routerLink="/fees/setup" [class.done]="d.feesConfigured">
-          <span class="task-icon">
-            @if (d.feesConfigured) { <app-icon name="check" [size]="18" [stroke]="2.2" /> } @else { 2 }
-          </span>
-          <span class="task-text">
-            <strong>{{ 'Set fees and reminders' | t }}</strong>
-            <span>{{ 'Your fees and when to remind parents' | t }}</span>
-          </span>
-          <app-icon name="chevron-right" [size]="18" />
-        </a>
+          <a class="task" routerLink="/fees/setup" [class.done]="d.feesConfigured">
+            <span class="task-icon">
+              @if (d.feesConfigured) { <app-icon name="check" [size]="18" [stroke]="2.2" /> } @else { 2 }
+            </span>
+            <span class="task-text">
+              <strong>{{ 'Set fees and reminders' | t }}</strong>
+              <span>{{ 'Your fees and when to remind parents' | t }}</span>
+            </span>
+            <app-icon name="chevron-right" [size]="18" />
+          </a>
 
-        @if (isDemo && d.studentCount === 0) {
-          <button type="button" class="btn btn-ghost sample" (click)="loadSample()">Just exploring? Fill with sample data</button>
-        }
-      </section>
+          @if (isDemo && d.studentCount === 0) {
+            <button type="button" class="btn btn-ghost sample" (click)="loadSample()">Just exploring? Fill with sample data</button>
+          }
+        </section>
+
+        <!-- Example messages, so a new owner sees what the setup is for. -->
+        <section class="preview" aria-labelledby="pv-title">
+          <h2 id="pv-title">{{ 'What parents will get on WhatsApp' | t }}</h2>
+          <p class="bubble"><strong>{{ centre.centre()?.name }}</strong>{{ 'Example: Fee of ₹3,000 for Riya is due on the 5th.' | t }}</p>
+          <p class="bubble right"><strong>{{ centre.centre()?.name }}</strong>{{ 'Example: Received ₹3,000 for Riya. Your receipt is attached.' | t }}</p>
+          <p class="bubble"><strong>{{ centre.centre()?.name }}</strong>{{ 'Example: Riya was absent today.' | t }}</p>
+        </section>
+      </div>
     }
 
-    @if (d.feesConfigured) {
-      <section class="hero" aria-label="Fees this month">
-        <div class="hero-main">
-          <div class="row" style="justify-content: space-between">
-            <a routerLink="/reports" class="hero-label report-link">{{ 'Collected in {month}' | t: { month: monthName(d.month) } }} <app-icon name="chevron-right" [size]="14" /></a>
-            <span class="pct">{{ collectedPct() }}% of {{ rupees(d.expected) }}</span>
-          </div>
-          <span class="hero-amount">{{ rupees(d.collected) }}</span>
-          <div class="progress" role="progressbar" [attr.aria-valuenow]="collectedPct()" aria-valuemin="0" aria-valuemax="100">
-            <span [style.width.%]="collectedPct()"></span>
-          </div>
-          <div class="row hero-foot">
-            <div class="stack" style="gap: 2px">
-              <span class="hero-label">{{ 'Still pending' | t }}</span>
-              <span class="hero-pending">{{ rupees(d.pending) }} · {{ '{n} students' | t: { n: d.pendingCount } }}</span>
+    @if (d.feesConfigured && d.studentCount > 0) {
+      <div class="top-row">
+        <section class="money" [attr.aria-label]="'Collected in {month}' | t: { month: monthName(d.month) }">
+          <div class="money-head">
+            <div>
+              <a routerLink="/reports" class="money-label">{{ 'Collected in {month}' | t: { month: monthName(d.month) } }} <app-icon name="chevron-right" [size]="14" /></a>
+              <span class="money-amount">{{ rupees(d.collected) }}</span>
+              <span class="money-label">{{ '{pct}% of {amount} billed' | t: { pct: collectedPct(), amount: rupees(d.expected) } }}</span>
             </div>
-            @if (d.pendingCount > 0) {
-              <button type="button" class="btn btn-primary" [disabled]="reminding()" (click)="remindAll()">
-                {{ (reminding() ? 'Sending…' : 'Remind all') | t }}
-              </button>
+            @if (d.pending > 0) {
+              <div>
+                <span class="money-label">{{ 'Still pending' | t }}</span>
+                <span class="money-side">{{ rupees(d.pending) }}</span>
+                <span class="money-label">{{ '{n} students' | t: { n: d.pendingCount } }}</span>
+              </div>
             }
           </div>
-        </div>
-
-        @if (trend().length > 0) {
-          <div class="hero-chart">
-            <div class="chart-head">
-              <span class="hero-label">{{ 'Last 6 months' | t }}</span>
-              <span class="legend">
-                <span><i class="sw billed"></i>{{ 'Billed' | t }}</span>
-                <span><i class="sw collected"></i>{{ 'Collected' | t }}</span>
-              </span>
-            </div>
-            <div class="bars" role="img" [attr.aria-label]="'Fees billed and collected, last 6 months'">
-              @for (m of trend(); track m.label) {
-                <div class="bar-col" [attr.title]="m.title">
-                  <span class="bar-rate">{{ m.rate }}</span>
-                  <div class="bar-pair">
-                    <span class="bar billed" [style.height.%]="m.billedPct"></span>
-                    <span class="bar collected" [style.height.%]="m.collectedPct"></span>
-                  </div>
+          @if (trend().length > 0) {
+            <ol class="bars" [attr.aria-label]="'Last 6 months' | t">
+              @for (m of trend(); track m.key) {
+                <li [class.now]="$last" [title]="m.title">
+                  <span class="bar-value">{{ m.value }}</span>
+                  <span class="bar-box" aria-hidden="true"><span class="bar" [style.height.%]="m.height"><span [style.height.%]="m.fill"></span></span></span>
                   <span class="bar-label">{{ m.label }}</span>
-                </div>
+                </li>
               }
-            </div>
+            </ol>
+          }
+        </section>
+
+        <section class="card todo" aria-labelledby="todo-title">
+          <div class="section-title">
+            <h2 id="todo-title">{{ 'To do today' | t }}</h2>
+            @if (todos().length > 0) { <span class="muted">{{ '{n} left' | t: { n: todos().length } }}</span> }
           </div>
+          @for (x of todos(); track x.key) {
+            <div class="todo-row">
+              <div class="todo-text">
+                <strong>{{ x.title }}</strong>
+                <span class="muted">{{ x.sub }}</span>
+              </div>
+              <a class="btn" [class.btn-sun]="$first" [class.btn-soft]="!$first" [routerLink]="x.link" [queryParams]="x.query">{{ x.action | t }}</a>
+            </div>
+          } @empty {
+            <div class="todo-done">
+              <app-icon name="check" [size]="22" [stroke]="2.4" />
+              <span>{{ 'Nothing waiting for you. Fees and registers are up to date.' | t }}</span>
+            </div>
+          }
+          <div class="quick">
+            <a routerLink="/fees"><app-icon name="wallet" />{{ 'Collect fee' | t }}</a>
+            <a routerLink="/attendance"><app-icon name="calendar-check" />{{ 'Mark attendance' | t }}</a>
+            <a routerLink="/students/new"><app-icon name="user-plus" />{{ 'New admission' | t }}</a>
+          </div>
+        </section>
+      </div>
+    }
+
+    @if (classCards().length > 0) {
+      <section aria-labelledby="cls-title">
+        <div class="section-title classes-title">
+          <h2 id="cls-title">{{ (d.studentCount > 0 ? '{groups} today' : 'Your {groups} are ready to fill') | t: { groups: d.studentCount > 0 ? (labels.l().groups | t) : (labels.l().groupsLower | t) } }}</h2>
+          @if (attendancePct() !== null) {
+            <span class="muted">{{ '{a} of {b} present' | t: { a: d.presentToday, b: d.markedToday } }}</span>
+          }
+        </div>
+        <div class="classes">
+          @for (c of visibleClasses(); track c.batchId) {
+            <a class="class-card" [class]="c.tone" [routerLink]="c.students ? '/attendance' : '/students/quick-add'" [queryParams]="{ batch: c.batchId }">
+              <span class="class-top">
+                <strong [class.long]="c.short.length > 4">{{ c.short }}</strong>
+                @if (c.sub) { <span>{{ c.sub }}</span> }
+              </span>
+              @if (c.students) {
+                <span class="class-body">
+                  <span class="class-line"><span>{{ 'Present' | t }}</span><strong>{{ c.present === null ? ('Not marked' | t) : c.present + ' / ' + c.students }}</strong></span>
+                  <span class="meter ok"><span [style.width.%]="c.presentPct"></span></span>
+                  @if (c.feePct !== null) {
+                    <span class="class-line"><span>{{ 'Fees in' | t }}</span><strong>{{ c.feePct }}%</strong></span>
+                    <span class="meter"><span [style.width.%]="c.feePct"></span></span>
+                  }
+                </span>
+              } @else {
+                <span class="class-body"><strong class="class-add">+ {{ 'Add students' | t }}</strong></span>
+              }
+            </a>
+          }
+        </div>
+        @if (classCards().length > classLimit && !allClasses()) {
+          <button type="button" class="btn btn-soft show-all" (click)="allClasses.set(true)">{{ 'Show all {n}' | t: { n: classCards().length } }}</button>
         }
       </section>
     }
 
-    @if (d.studentCount > 0) {
-      <div class="grid-2 stat-pair">
-        <a class="card stat link-card" routerLink="/attendance">
-          <span class="stat-label">{{ "Today's attendance" | t }}</span>
-          @if (attendancePct() !== null) {
-            <span class="stat-value">{{ attendancePct() }}%</span>
-            <span class="stat-note ok-text">{{ '{a} of {b} present' | t: { a: d.presentToday, b: d.markedToday } }}</span>
-            <span class="meter desk-block"><span [style.width.%]="attendancePct()"></span></span>
-          } @else {
-            <span class="stat-value">—</span>
-            <span class="stat-note accent-text">{{ 'Mark attendance' | t }}</span>
+    @if (d.needsAttention.length > 0 || (ins()?.recentPayments?.length ?? 0) > 0) {
+      <div class="lists">
+        @if (d.needsAttention.length > 0) {
+          <section class="card" aria-labelledby="late-title">
+            <div class="section-title">
+              <h2 id="late-title">{{ 'Late the longest' | t }}</h2>
+              <a routerLink="/fees">{{ 'See all' | t }}</a>
+            </div>
+            @for (n of d.needsAttention.slice(0, 5); track n.studentId) {
+              <div class="person">
+                <a class="person-link" [routerLink]="['/students', n.studentId]">
+                  <span class="avatar" [class]="toneOf(n.batchId)">{{ initials(n.studentName) }}</span>
+                  <span class="list-main">
+                    <span class="list-title">{{ n.studentName }}</span>
+                    <span class="list-sub">{{ n.batchName }}<span class="dot"> · </span><b class="late-days">{{ '{n} days late' | t: { n: n.maxDaysLate } }}</b></span>
+                  </span>
+                </a>
+                <strong>{{ rupees(n.pending) }}</strong>
+                <button type="button" class="btn btn-soft" [attr.aria-label]="('Remind' | t) + ' ' + n.studentName" (click)="remind(n)">{{ 'Remind' | t }}</button>
+              </div>
+            }
+            <div class="late-foot">
+              @if (ins(); as i) { <span class="muted">{{ '{n} students owe {amount}' | t: { n: i.overdueCount, amount: rupees(i.overdue) } }}</span> }
+              <button type="button" class="btn btn-soft" [disabled]="reminding()" (click)="remindAll()">
+                <app-icon name="whatsapp" [size]="18" /> {{ (reminding() ? 'Sending…' : 'Remind all on WhatsApp') | t }}
+              </button>
+            </div>
+          </section>
+        }
+
+        @if (ins(); as i) {
+          @if (i.recentPayments.length > 0) {
+            <section class="card" aria-labelledby="pay-title">
+              <div class="section-title">
+                <h2 id="pay-title">{{ 'Recent payments' | t }}</h2>
+                <a routerLink="/reports">{{ 'See all' | t }}</a>
+              </div>
+              @for (p of i.recentPayments; track p.id) {
+                <a class="person person-link" [routerLink]="['/receipts', p.id]">
+                  <span class="pay-time">{{ paymentTime(p) }}</span>
+                  <span class="list-main">
+                    <span class="list-title">{{ p.studentName }}</span>
+                    <span class="list-sub">{{ p.batchName }} · {{ p.mode }}</span>
+                  </span>
+                  <strong>{{ rupees(p.amount) }}</strong>
+                </a>
+              }
+            </section>
           }
-        </a>
-        <a class="card stat link-card" routerLink="/fees">
-          <span class="stat-label">{{ 'Due this week' | t }}</span>
-          <span class="stat-value">{{ rupees(d.dueThisWeek) }}</span>
-          <span class="stat-note">{{ '{n} students' | t: { n: d.dueThisWeekCount } }}</span>
-        </a>
+        }
       </div>
     }
 
     @if (ins(); as i) {
       @if (d.studentCount > 0) {
-        <section class="tiles" aria-label="This month">
-          <a class="card tile link-card" routerLink="/students">
-            <span class="stat-label">{{ 'Active students' | t }}</span>
-            <span class="tile-value">{{ d.studentCount }}</span>
-            @if (i.newThisMonth > 0) {
-              <span class="stat-note ok-text">+{{ i.newThisMonth }} {{ 'new admissions this month' | t }}</span>
+        <section class="card facts" [attr.aria-label]="'This month' | t">
+          <a routerLink="/students">
+            <span class="muted">{{ 'Active students' | t }}</span>
+            <strong>{{ d.studentCount }}</strong>
+            <span class="muted">{{ i.newThisMonth > 0 ? '+' + i.newThisMonth + ' ' + ('new admissions this month' | t) : ('No new admissions this month' | t) }}</span>
+          </a>
+          <a routerLink="/fees">
+            <span class="muted">{{ 'Due this week' | t }}</span>
+            <strong>{{ rupees(d.dueThisWeek) }}</strong>
+            <span class="muted">{{ '{n} students' | t: { n: d.dueThisWeekCount } }}</span>
+          </a>
+          <a routerLink="/reports">
+            <span class="muted">{{ 'Paid by UPI / online' | t }}</span>
+            <strong>{{ i.digitalSharePct }}%</strong>
+            <span class="muted">{{ 'of {month} payments' | t: { month: monthName(d.month) } }}</span>
+          </a>
+          <a routerLink="/messages">
+            <span class="muted">{{ 'WhatsApp messages' | t }}</span>
+            <strong>{{ i.messagesThisMonth }}</strong>
+            @if (i.messagesTrial) {
+              <!-- Free trial: the limit (500) covers the whole trial, not one month. -->
+              <span class="muted" [class.warn-text]="(i.messagesUsed ?? 0) >= i.messageLimit * 0.9">{{ 'Free trial: {used} / {limit} used' | t: { used: i.messagesUsed ?? 0, limit: i.messageLimit } }}</span>
             } @else {
-              <span class="stat-note">{{ 'No new admissions this month' | t }}</span>
-            }
-          </a>
-          <a class="card tile link-card" routerLink="/fees">
-            <span class="stat-label">{{ 'Overdue' | t }}</span>
-            <span class="tile-value">{{ rupees(i.overdue) }}</span>
-            <span class="stat-note" [class.warn-text]="i.overdueCount > 0">{{ '{n} students late' | t: { n: i.overdueCount } }}</span>
-          </a>
-          <a class="card tile link-card" routerLink="/reports">
-            <span class="stat-label">{{ 'Paid by UPI / online' | t }}</span>
-            <span class="tile-value">{{ i.digitalSharePct }}%</span>
-            <span class="stat-note">{{ 'of {month} payments' | t: { month: monthName(d.month) } }}</span>
-          </a>
-          <a class="card tile link-card" routerLink="/messages">
-            <span class="stat-label">{{ 'WhatsApp messages' | t }}</span>
-            <span class="tile-value">{{ i.messagesThisMonth }}</span>
-            @if (i.messagesDeliveredPct > 0) {
-              <span class="stat-note ok-text">{{ i.messagesDeliveredPct }}% {{ 'delivered' | t }}@if (i.messageLimit) { · {{ i.messagesThisMonth }} / {{ i.messageLimit }} }</span>
-            } @else {
-              <span class="stat-note">{{ 'sent this month' | t }}@if (i.messageLimit) { · {{ 'limit' | t }} {{ i.messageLimit }} }</span>
+              <span class="muted">{{ 'sent this month' | t }}@if (i.messageLimit) { · {{ 'limit' | t }} {{ i.messageLimit }} }</span>
             }
           </a>
         </section>
-      }
-    }
-
-    @if (d.needsAttention.length > 0 || timeline().length > 0) {
-      <div class="dash-row">
-        @if (d.needsAttention.length > 0) {
-          <section class="stack late">
-            <div class="section-title">
-              <h2 style="font-size: 16px">{{ 'Late fees' | t }}</h2>
-              <a routerLink="/fees">{{ 'See all' | t }}</a>
-            </div>
-
-            <!-- Phone: compact list -->
-            <div class="card card--list late-list">
-              @for (n of d.needsAttention.slice(0, 4); track n.studentId) {
-                <div class="list-row">
-                  <span class="avatar warn">{{ initials(n.studentName) }}</span>
-                  <div class="list-main">
-                    <span class="list-title">{{ n.studentName }}</span>
-                    <span class="list-sub warn-text">{{ '{amount} · {n} days late' | t: { amount: rupees(n.pending), n: n.maxDaysLate } }}</span>
-                  </div>
-                  <button type="button" class="btn btn-outline sm" (click)="remind(n)">{{ 'Remind' | t }}</button>
-                </div>
-              }
-            </div>
-
-            <!-- Desktop: table -->
-            <div class="card late-table">
-              <div class="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">{{ 'Student' | t }}</th>
-                      <th scope="col">{{ labels.l().group }}</th>
-                      <th scope="col" class="num">{{ 'Pending' | t }}</th>
-                      <th scope="col">{{ 'Late by' | t }}</th>
-                      <th scope="col"><span class="sr-only">{{ 'Action' | t }}</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (n of d.needsAttention; track n.studentId) {
-                      <tr>
-                        <td>
-                          <a class="student-link" [routerLink]="['/students', n.studentId]">
-                            <span class="avatar warn sm-avatar">{{ initials(n.studentName) }}</span>
-                            <span class="list-title">{{ n.studentName }}</span>
-                          </a>
-                        </td>
-                        <td class="muted">{{ n.batchName }}</td>
-                        <td class="num strong">{{ rupees(n.pending) }}</td>
-                        <td><span class="late-pill">{{ '{n} days' | t: { n: n.maxDaysLate } }}</span></td>
-                        <td class="num"><button type="button" class="btn btn-outline sm" (click)="remind(n)">{{ 'Remind' | t }}</button></td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              @if (ins(); as i) {
-                <div class="late-foot">
-                  <span class="muted">
-                    {{ 'Showing {a} of {b} students' | t: { a: d.needsAttention.length, b: i.overdueCount } }} · {{ rupees(i.overdue) }} {{ 'overdue' | t }}
-                  </span>
-                  <button type="button" class="btn btn-ghost sm accent-text" [disabled]="reminding()" (click)="remindAll()">
-                    {{ 'Remind all on WhatsApp' | t }}
-                  </button>
-                </div>
-              }
-            </div>
-          </section>
-        }
-
-        @if (timeline().length > 0) {
-          <section class="card today" aria-labelledby="today-title">
-            <div class="section-title">
-              <h2 id="today-title" style="font-size: 16px">{{ 'Today' | t }}</h2>
-              @if (attendancePct() !== null) {
-                <span class="ok-pill">{{ attendancePct() }}% {{ 'present' | t }}</span>
-              }
-            </div>
-            <ol class="timeline">
-              @for (t of timeline(); track t.key) {
-                <li [class]="t.kind">
-                  <span class="dot" aria-hidden="true"></span>
-                  <div class="tl-body">
-                    <span class="tl-time">{{ t.time }}</span>
-                    <span class="tl-title">{{ t.title }}</span>
-                    <span class="tl-sub">{{ t.sub }}</span>
-                  </div>
-                </li>
-              }
-            </ol>
-          </section>
-        }
-      </div>
-    }
-
-    @if (ins(); as i) {
-      @if (batchRows().length > 0 || i.recentPayments.length > 0) {
-        <div class="dash-row even">
-          @if (batchRows().length > 0) {
-            <section class="card batch-card" aria-labelledby="batch-title">
-              <div class="section-title">
-                <h2 id="batch-title" style="font-size: 16px">{{ '{month} collection by {group}' | t: { month: monthName(d.month), group: labels.l().groupLower } }}</h2>
-                <a routerLink="/reports">{{ 'Reports' | t }}</a>
-              </div>
-              @for (b of batchRows(); track b.batchId) {
-                <div class="batch-row">
-                  <span class="batch-name">{{ b.name }}</span>
-                  <span class="meter"><span [style.width.%]="b.pct"></span></span>
-                  <span class="batch-pct">{{ b.pct }}%</span>
-                </div>
-              }
-            </section>
-          }
-
-          @if (i.recentPayments.length > 0) {
-            <section class="card pay-card" aria-labelledby="pay-title">
-              <div class="section-title">
-                <h2 id="pay-title" style="font-size: 16px">{{ 'Recent payments' | t }}</h2>
-                <a routerLink="/fees">{{ 'See all' | t }}</a>
-              </div>
-              @for (p of i.recentPayments; track p.id) {
-                <a class="pay-row" [routerLink]="['/receipts', p.id]">
-                  <span class="avatar">{{ initials(p.studentName) }}</span>
-                  <span class="list-main">
-                    <span class="list-title">{{ p.studentName }}</span>
-                    <span class="list-sub">{{ p.receiptNo }} · {{ p.batchName }} · {{ paymentTime(p) }}</span>
-                  </span>
-                  <span class="pay-amount">
-                    <strong>{{ rupees(p.amount) }}</strong>
-                    <span class="ok-text">{{ p.mode }}</span>
-                  </span>
-                </a>
-              }
-            </section>
-          }
-        </div>
       }
     }
   } @else {

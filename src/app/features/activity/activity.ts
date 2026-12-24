@@ -79,6 +79,8 @@ export class Activity {
     { id: 'ChargeAdded', label: 'Charges' },
     { id: 'BatchChanged', label: 'Batch changes' },
     { id: 'FeeSettingsChanged', label: 'Fee settings' },
+    { id: 'TransportPlanChanged', label: 'Transport rates' },
+    { id: 'TransportChanged', label: 'Student transport' },
     { id: 'StudentRejoined', label: 'Rejoined' },
     { id: 'PromotionUndone', label: 'Promotions undone' },
     { id: 'PaymentRestored', label: 'Payments restored' },
@@ -171,7 +173,7 @@ export class Activity {
       error: (e) => {
         this.loaded.set(true);
         this.loadingMore.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }

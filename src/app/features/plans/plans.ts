@@ -29,8 +29,33 @@ export class Plans {
 
   protected readonly usagePct = computed(() => {
     const c = this.centre.centre();
-    return c ? Math.min(100, Math.round((c.messagesUsed / c.messageLimit) * 100)) : 0;
+    return c && c.messageLimit ? Math.min(100, Math.round((c.messagesUsed / c.messageLimit) * 100)) : 0;
   });
+
+  /** Cycle the last paid period used (what "Renew" buys again); yearly when unknown. */
+  protected readonly renewCycle = computed<BillingCycle>(() =>
+    this.centre.centre()?.planCycle === 'Monthly' ? 'monthly' : 'yearly');
+
+  /** The centre's paid plan, when it can be renewed (on it now, or it has ended). */
+  protected readonly renewPlan = computed(() => {
+    const c = this.centre.centre();
+    if (!c || (c.planState !== 'Active' && c.planState !== 'Expired')) return null;
+    return this.plans().find((p) => p.code === c.plan && p.monthly > 0) ?? null;
+  });
+
+  /** "5 days left", "last day today" or "ended, 2 grace days left". */
+  protected planDaysText(): string {
+    const d = this.centre.planDaysLeft() ?? 0;
+    if (d > 1) return `${d} days left`;
+    if (d === 1) return '1 day left';
+    if (d === 0) return 'last day today';
+    return 'ended, renew within the next few days';
+  }
+
+  protected renew(p: Plan): void {
+    this.cycle.set(this.renewCycle());
+    this.choose(p);
+  }
 
   /** Name of the centre's plan ("School 200"), or its code until the list has loaded. */
   protected readonly currentPlanName = computed(() => {

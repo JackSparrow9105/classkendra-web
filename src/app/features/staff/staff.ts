@@ -13,6 +13,7 @@ import { BottomSheet } from '../../shared/bottom-sheet';
 import { initials } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
+import { staffAccess } from './staff-access';
 
 type Role = StaffMember['role'];
 
@@ -40,6 +41,16 @@ export class Staff {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly initials = initials;
+  /** Second step of the sheet: shows what this person will be able to do, before anything is saved. */
+  protected readonly confirming = signal(false);
+  protected readonly access = computed(() =>
+    staffAccess(
+      this.role(),
+      this.labels.l(),
+      this.labels.isSchool(),
+      this.picked().map((id) => this.batchNames().get(id) ?? '').filter(Boolean),
+    ),
+  );
 
   private readonly batchNames = computed(() => new Map(this.batches().map((b) => [b.id, b.name])));
 
@@ -61,6 +72,7 @@ export class Staff {
   protected open(m: StaffMember | 'new'): void {
     this.error.set('');
     this.submitted.set(false);
+    this.confirming.set(false);
     if (m === 'new') {
       this.form.reset({ name: '', phone: '' });
       this.role.set('Teacher');
@@ -91,6 +103,10 @@ export class Staff {
       this.error.set(`Pick at least one ${this.labels.l().groupLower} for this teacher.`);
       return;
     }
+    if (this.givesAccess() && !this.confirming()) {
+      this.confirming.set(true);
+      return;
+    }
     const input = {
       ...this.form.getRawValue(),
       role: this.role(),
@@ -108,9 +124,17 @@ export class Staff {
       },
       error: (e) => {
         this.busy.set(false);
+        this.confirming.set(false); // back to the form, e.g. to correct a number that is already used
         this.error.set(errorMessage(e));
       },
     });
+  }
+
+  /** A new person, a different role, or a different number (that phone gets the access). */
+  private givesAccess(): boolean {
+    const current = this.editing();
+    if (!current || current === 'new') return true;
+    return current.role !== this.role() || current.phone !== this.form.controls.phone.value;
   }
 
   protected remove(): void {

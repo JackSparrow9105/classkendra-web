@@ -27,6 +27,12 @@
   --ok-dark: #065f46;
   --ok-tint: #e7f6ef;
 
+  /* Side menu, and the yellow used for "do this next" */
+  --side: #2e2787;
+  --side-hover: #3d35a8;
+  --sun: #ffc845;
+  --sun-ink: #3b2a00;
+
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 18px;
@@ -414,6 +420,17 @@ h3 {
   color: #fff;
 }
 
+/* The one thing to do next */
+.btn-sun {
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+
+.btn-soft {
+  background: var(--accent-tint);
+  color: var(--accent-dark);
+}
+
 .btn-outline {
   background: var(--surface);
   border-color: var(--border);
@@ -457,6 +474,14 @@ h3 {
     color: var(--muted);
   }
 }
+
+/* ---------- One colour per class or batch (shared/group-color.ts) ---------- */
+.tone-0 { --tone-bg: #ffe9b8; --tone-ink: #7a4d00; }
+.tone-1 { --tone-bg: #ffd9cc; --tone-ink: #8f2f10; }
+.tone-2 { --tone-bg: #cdeedd; --tone-ink: #0a5c42; }
+.tone-3 { --tone-bg: #cfe5fb; --tone-ink: #12507f; }
+.tone-4 { --tone-bg: #e0dcff; --tone-ink: #3a31a8; }
+.tone-5 { --tone-bg: #f9d6e8; --tone-ink: #8a1f58; }
 
 /* ---------- Forms ---------- */
 .field {

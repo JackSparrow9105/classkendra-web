@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MessageLog, MessageStatus, MessageSummary, MessageType } from '../../core/models/models';
 import { MessageService } from '../../core/services/message.service';
+import { AuthService } from '../../core/services/auth.service';
+import { CentreService } from '../../core/services/centre.service';
 import { Icon, IconName } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 
@@ -16,6 +18,21 @@ import { ToastService } from '../../shared/toast';
 export class Messages {
   private readonly messages = inject(MessageService);
   private readonly toast = inject(ToastService);
+  protected readonly centre = inject(CentreService);
+  protected readonly auth = inject(AuthService);
+
+  /**
+   * WhatsApp allowance shown above the list: always on the free trial (500 for the whole trial),
+   * on a plan only once 80% of the month's messages are used.
+   */
+  protected readonly usage = computed(() => {
+    const c = this.centre.centre();
+    if (!c || !c.messageLimit) return null;
+    const trial = c.plan === 'Trial';
+    const usedUp = c.messagesUsed >= c.messageLimit;
+    if (!trial && c.messagesUsed < c.messageLimit * 0.8) return null;
+    return { trial, used: c.messagesUsed, limit: c.messageLimit, usedUp };
+  });
 
   /** Optional ?studentId= to show one family's messages (linked from the student page). */
   readonly studentId = input<string>();
@@ -24,6 +41,7 @@ export class Messages {
     { id: '', label: 'All' },
     { id: 'FeeReminder', label: 'Fee reminders' },
     { id: 'AbsentAlert', label: 'Absent alerts' },
+    { id: 'ChildArrived', label: 'Arrived' },
     { id: 'Receipt', label: 'Receipts' },
     { id: 'Admission', label: 'Admissions' },
     { id: 'StaffInvite', label: 'Staff invites' },
@@ -37,6 +55,7 @@ export class Messages {
     Admission: 'cap',
     LeaveRequest: 'calendar-check',
     LeaveAnswer: 'calendar-check',
+    ChildArrived: 'check',
   };
 
   protected readonly type = signal<MessageType | ''>('');
@@ -61,6 +80,7 @@ export class Messages {
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    this.centre.load().subscribe();
     effect(() => {
       this.studentId();
       this.load();

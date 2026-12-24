@@ -1,0 +1,130 @@
+<div class="page">
+  <header class="page-head">
+    <div class="row">
+      <a routerLink="/settings" class="icon-btn" aria-label="Back"><app-icon name="chevron-left" /></a>
+      <h1 class="page-title">Admin · Schools</h1>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="card stat"><span class="stat-label">On trial</span><span class="stat-value">{{ counts().trial }}</span></div>
+    <div class="card stat"><span class="stat-label">Paid</span><span class="stat-value">{{ counts().paid }}</span></div>
+    <div class="card stat"><span class="stat-label">Ended</span><span class="stat-value" [class.warn-text]="counts().ended > 0">{{ counts().ended }}</span></div>
+  </div>
+
+  <div class="search">
+    <app-icon name="search" [size]="18" />
+    <label for="admin-search" class="sr-only">Search schools</label>
+    <input id="admin-search" type="search" placeholder="School, owner, city or phone" [value]="search()" (input)="onSearch($any($event.target).value)">
+  </div>
+
+  <div class="chips" role="group" aria-label="Show">
+    <button type="button" class="chip dark" [class.on]="filter() === 'all'" (click)="filter.set('all')">All</button>
+    <button type="button" class="chip dark" [class.on]="filter() === 'soon'" (click)="filter.set('soon')">Ending in 7 days</button>
+    <button type="button" class="chip dark" [class.on]="filter() === 'ended'" (click)="filter.set('ended')">Ended</button>
+    <button type="button" class="chip dark" [class.on]="filter() === 'trial'" (click)="filter.set('trial')">On trial</button>
+  </div>
+
+  @if (error()) { <div class="note warn" role="alert">{{ error() }}</div> }
+  @if (loaded() && shown().length === 0 && !error()) { <div class="card empty">No schools here.</div> }
+
+  <div class="stack">
+    @for (s of shown(); track s.id) {
+      <button type="button" class="card school" (click)="open(s)">
+        <div class="school-top">
+          <strong>{{ s.name }}</strong>
+          <span class="badge" [class.ok]="stateClass(s) === 'ok'" [class.warn]="stateClass(s) === 'warn'">
+            {{ s.state === 'Trial' ? 'Trial' : s.state === 'Active' ? s.planName : s.state === 'Free' ? 'Free plan' : 'Ended' }}
+          </span>
+        </div>
+        <span class="muted small">
+          {{ s.ownerName }}@if (s.ownerPhone) { · +91 {{ s.ownerPhone }} }@if (s.city) { · {{ s.city }} }
+        </span>
+        <span class="muted small">
+          {{ s.students }} students · {{ s.messagesUsed }}/{{ s.messageLimit }} WhatsApp
+          @if (s.endsOn) { · {{ s.state === 'Expired' ? 'ended' : 'until' }} {{ niceDate(s.endsOn) }} ({{ daysText(s) }}) }
+        </span>
+      </button>
+    }
+  </div>
+</div>
+
+@if (detail(); as d) {
+  <app-bottom-sheet [title]="d.school.name" (closed)="close()">
+    <div class="stack">
+      <span class="muted small">
+        {{ d.school.institutionType }} · {{ d.school.ownerName }}@if (d.school.ownerPhone) { · +91 {{ d.school.ownerPhone }} }
+        · {{ d.school.students }} students
+      </span>
+      <div class="note">
+        <app-icon name="info" [size]="18" />
+        <span>
+          @if (d.school.state === 'Trial') { Free trial until {{ niceDate(d.school.endsOn ?? '') }} ({{ daysText(d.school) }}). }
+          @else if (d.school.state === 'Active') { {{ d.school.planName }} paid until {{ niceDate(d.school.endsOn ?? '') }} ({{ daysText(d.school) }}). New time is added after this date. }
+          @else if (d.school.state === 'Free') { On the Free plan. }
+          @else { Ended {{ niceDate(d.school.endsOn ?? '') }}. Read-only until a plan is activated. }
+        </span>
+      </div>
+
+      <h3 class="section-title">Activate or extend a plan</h3>
+      <span class="muted small">When the school paid you outside the app (bank transfer, UPI, cash).</span>
+      <div class="field">
+        <label class="label" for="ad-plan">Plan</label>
+        <select id="ad-plan" class="input" [(ngModel)]="planCode" (ngModelChange)="priceChanged()">
+          @for (p of plansForSchool(); track p.code) {
+            <option [value]="p.code">{{ p.name }} · {{ rupees(p.monthly) }}/month · {{ rupees(p.yearly) }}/year</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="ad-months">Months</label>
+        <select id="ad-months" class="input" [(ngModel)]="months" (ngModelChange)="priceChanged()">
+          @for (m of monthOptions; track m) { <option [ngValue]="m">{{ m === 12 ? '12 (1 year)' : m === 24 ? '24 (2 years)' : m }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="ad-paid">Paid by</label>
+        <select id="ad-paid" class="input" [(ngModel)]="paidVia" (ngModelChange)="priceChanged()">
+          @for (v of paidVias; track v) { <option [value]="v">{{ v === 'Bank' ? 'Bank transfer' : v === 'Free' ? 'Free (no payment)' : v }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="ad-amount">Amount received (₹)</label>
+        <input id="ad-amount" class="input" type="number" min="0" inputmode="numeric" [(ngModel)]="amount">
+      </div>
+      <div class="field">
+        <label class="label" for="ad-note">Note <span class="muted" style="font-weight: 400">optional, e.g. NEFT reference</span></label>
+        <input id="ad-note" class="input" maxlength="200" [(ngModel)]="note">
+      </div>
+      @if (formError()) { <div class="note warn" role="alert">{{ formError() }}</div> }
+      <button type="button" class="btn btn-primary block" [disabled]="busy() || !planCode" (click)="activate()">
+        {{ busy() ? 'Saving…' : 'Activate ' + months + (months === 1 ? ' month' : ' months') }}
+      </button>
+
+      @if (d.school.planCode === 'Trial' && d.school.state !== 'Active') {
+        <h3 class="section-title">Give more trial days</h3>
+        <div class="row" style="gap: 8px">
+          <label for="ad-days" class="sr-only">Days</label>
+          <input id="ad-days" class="input" type="number" min="1" max="90" [(ngModel)]="trialDays" style="max-width: 100px">
+          <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="extendTrial()">Add {{ trialDays }} days</button>
+        </div>
+      }
+
+      @if (d.payments.length) {
+        <h3 class="section-title">Plan payments</h3>
+        @for (p of d.payments; track p.id) {
+          <div class="pay-row">
+            <span>
+              <strong>{{ p.planName ?? p.planCode }}</strong> · {{ rupees(p.amount) }}
+              @if (p.status === 'Active') { · {{ p.paidVia ?? 'Razorpay' }} } @else { · link not paid }
+            </span>
+            <span class="muted small">
+              @if (p.start && p.end) { {{ niceDate(p.start) }} – {{ niceDate(p.end) }} }
+              @if (p.note) { · {{ p.note }} }
+            </span>
+          </div>
+        }
+      }
+    </div>
+  </app-bottom-sheet>
+}

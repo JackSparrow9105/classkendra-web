@@ -150,7 +150,7 @@ export class StaffSettings {
   });
 
   constructor() {
-    this.svc.settings().subscribe({ next: (s) => this.show(s), error: (e) => this.toast.show(errorMessage(e)) });
+    this.svc.settings().subscribe({ next: (s) => this.show(s), error: (e) => this.toast.error(errorMessage(e)) });
   }
 
   private show(s: StaffAttendanceSettings): void {
@@ -175,7 +175,7 @@ export class StaffSettings {
       },
       error: (e) => {
         this.busy.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }

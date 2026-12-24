@@ -13,6 +13,8 @@ export interface QueuedRegister {
   batchName: string;
   date: string;
   absentStudentIds: string[];
+  /** Missing on registers kept by an older version of the app. */
+  lateStudentIds?: string[];
   /** When Save was pressed (UTC ISO). The API refuses it if someone else saved the register after this. */
   clientSavedAt: string;
   /** Who saved it: only that person's phone session sends it. */
@@ -75,6 +77,7 @@ export class OfflineAttendanceService {
       .post<{ alerted: number }>(`attendance/${next.batchId}`, {
         date: next.date,
         absentStudentIds: next.absentStudentIds,
+        lateStudentIds: next.lateStudentIds,
         clientSavedAt: next.clientSavedAt,
       })
       .subscribe({

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Batch, FeeHead } from '../../core/models/models';
+import { Batch, FeeHead, StudentTransport } from '../../core/models/models';
 import { LabelService } from '../../core/labels';
+import { lastBatch, rememberBatch } from '../../core/last-batch';
 import { BatchService } from '../../core/services/batch.service';
 import { CentreService } from '../../core/services/centre.service';
 import { FeeService } from '../../core/services/fee.service';
@@ -44,13 +45,31 @@ export class StudentForm {
   protected readonly chargeNewBatch = signal(false);
   protected readonly batchChanged = computed(() => this.isEdit() && !!this.savedBatch() && this.batchIdValue() !== this.savedBatch());
   protected readonly availableOptional = computed(() =>
-    this.optionalHeads().filter((h) => (h.amounts[this.batchIdValue()] ?? 0) > 0),
+    this.optionalHeads().filter((h) => h.transport || (h.amounts[this.batchIdValue()] ?? 0) > 0),
   );
+
+  // ---------- transport (schools) ----------
+  /** The school charges transport by distance (now or from a scheduled month): km is needed. */
+  protected readonly byDistance = signal(false);
+  /** The student's transport period running now (edit), if any. */
+  protected readonly currentTransport = signal<StudentTransport | null>(null);
+  protected readonly transportStart = signal('');
+  protected readonly transportKm = signal('');
+  protected readonly transportHead = computed(() => this.availableOptional().find((h) => h.transport) ?? null);
+  protected readonly transportTicked = computed(() => !!this.transportHead() && this.optedIn().includes(this.transportHead()!.id));
+  /** Ticked but not running yet: ask when it starts. */
+  protected readonly transportStarting = computed(() => this.transportTicked() && !this.currentTransport());
+  protected readonly kmChanged = computed(() => {
+    const cur = this.currentTransport();
+    return !!cur && this.transportKm() !== '' && Number(this.transportKm()) !== cur.distanceKm;
+  });
 
   /** Route param; undefined on /students/new. */
   readonly id = input<string>();
   /** ?type=existing opens the form for a student who was already studying here. */
   readonly type = input<string>();
+  /** ?batch=<id> (from a class): the class is filled in. */
+  readonly batch = input<string>();
   protected readonly isEdit = computed(() => !!this.id());
 
   /**
@@ -90,6 +109,12 @@ export class StudentForm {
     this.fees.getSetup().subscribe((s) => {
       this.optionalHeads.set(s.heads.filter((h) => h.optional));
       this.admissionHead.set(s.heads.find((h) => h.admissionFee) ?? null);
+      if (s.heads.some((h) => h.transport)) {
+        this.fees.getTransport().subscribe({
+          next: (t) => this.byDistance.set(t.current?.model === 'DistanceSlab' || t.scheduled?.model === 'DistanceSlab'),
+          error: () => undefined,
+        });
+      }
     });
     this.centre.admissionNumbering().subscribe({ next: (n) => this.nextNo.set(n.example), error: () => undefined });
     effect(() => {
@@ -97,7 +122,11 @@ export class StudentForm {
     });
     this.batchService.list().subscribe((list) => {
       this.batches.set(list);
-      if (!this.form.controls.batchId.value && list.length === 1) this.form.patchValue({ batchId: list[0]!.id });
+      if (this.id() || this.form.controls.batchId.value) return;
+      // The class it was opened from, else the class used last time, else the only one.
+      const has = (id: string | null | undefined) => !!id && list.some((b) => b.id === id);
+      const pick = has(this.batch()) ? this.batch()! : has(lastBatch()) ? lastBatch()! : list.length === 1 ? list[0]!.id : '';
+      if (pick) this.form.patchValue({ batchId: pick });
     });
 
     effect(() => {
@@ -113,6 +142,9 @@ export class StudentForm {
         this.savedNo.set(s.admissionNo ?? '');
         this.kind.set(s.isNewAdmission ? 'new' : 'existing');
         this.optedIn.set(s.optionalHeadIds ?? []);
+        const running = (s.transport ?? []).find((t) => !t.endDate || t.endDate >= isoDate()) ?? null;
+        this.currentTransport.set(running);
+        this.transportKm.set(running?.distanceKm != null ? String(running.distanceKm) : '');
       });
     });
   }
@@ -145,6 +177,10 @@ export class StudentForm {
     if (k === 'new' && !this.isEdit()) this.form.patchValue({ joinedOn: isoDate() });
   }
 
+  protected setKm(v: string): void {
+    this.transportKm.set(String(v ?? '').replace(/[^\d.]/g, '').slice(0, 5));
+  }
+
   protected toggleOptional(id: string): void {
     this.optedIn.update((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   }
@@ -161,12 +197,20 @@ export class StudentForm {
       isNewAdmission: this.isNew(),
       waiveAdmissionFee: this.isNew() && this.admissionFee() > 0 && !this.chargeAdmissionFee(),
       chargeNewBatchThisMonth: this.batchChanged() && this.chargeNewBatch(),
+      transportStart: this.transportStarting() && this.transportStart() ? this.transportStart() : undefined,
+      transportKm: this.transportTicked() && this.transportKm() !== '' ? Number(this.transportKm()) : null,
     };
+    if (this.transportStarting() && this.byDistance() && this.transportKm() === '') {
+      this.busy.set(false);
+      this.error.set('Enter how far the student lives (km): transport is charged by distance.');
+      return;
+    }
     const id = this.id();
     const call$ = id ? this.students.update(id, value) : this.students.create(value);
     call$.subscribe({
       next: (s) => {
         this.busy.set(false);
+        if (!id) rememberBatch(s.batchId);
         if (addAnother) {
           this.addedCount.update((n) => n + 1);
           this.toast.show(s.admissionNo ? `${s.name} added · ${s.admissionNo}` : `${s.name} added`);
@@ -174,6 +218,8 @@ export class StudentForm {
           // Keep batch and date: the next student is usually from the same batch.
           this.form.reset({ ...this.form.getRawValue(), name: '', parentName: '', parentPhone: '', admissionNo: '' });
           this.optedIn.set([]);
+          this.transportKm.set('');
+          this.transportStart.set('');
           this.chargeAdmissionFee.set(true);
           this.centre.admissionNumbering().subscribe({ next: (n) => this.nextNo.set(n.example), error: () => undefined });
           document.getElementById('s-name')?.focus();

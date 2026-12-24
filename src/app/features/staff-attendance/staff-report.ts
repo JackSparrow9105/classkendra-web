@@ -91,7 +91,7 @@ export class StaffReportPage {
     if (!this.centre.centre()) this.centre.load().subscribe();
     effect(() => {
       const m = this.month();
-      this.svc.report(m).subscribe({ next: (r) => this.data.set(r), error: (e) => this.toast.show(errorMessage(e)) });
+      this.svc.report(m).subscribe({ next: (r) => this.data.set(r), error: (e) => this.toast.error(errorMessage(e)) });
     });
   }
 

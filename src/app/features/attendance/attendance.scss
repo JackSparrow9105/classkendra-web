@@ -36,6 +36,17 @@
   }
 }
 
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.count-card.late {
+  background: #ffe9b8;
+  color: #6b4300;
+}
+
 .hint {
   margin: 0;
   font-size: 13px;
@@ -84,6 +95,17 @@
     border-radius: 999px;
     background: var(--ok-tint);
     color: var(--ok-dark);
+  }
+
+  &.late {
+    background: #fffaec;
+    border-color: #f0d48a;
+
+    .att-avatar,
+    .att-chip {
+      background: #ffe9b8;
+      color: #6b4300;
+    }
   }
 
   &.absent {

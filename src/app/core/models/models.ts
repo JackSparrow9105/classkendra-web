@@ -30,6 +30,8 @@ export interface AuthUser {
   pinRequired?: boolean;
   /** Verified backup email: login codes can be sent here if the mobile number stops working. Null = none. */
   email?: string | null;
+  /** ClassKendra admin (the API's Admin:Phones): can open /admin to look after every school's plan. */
+  isAdmin?: boolean;
 }
 
 export interface AuthResponse {
@@ -68,6 +70,67 @@ export interface Centre {
   /** Demo only (the API keeps these in its own tables): admission number style and the next number. */
   admissionNoStyle?: AdmissionNoStyle;
   admissionNextNumber?: number;
+  /** GET /centre only (live API): Trial, Active, Expired or Free. */
+  planState?: PlanStateName | null;
+  /** Last day of the trial or paid plan (yyyy-MM-dd); null on Free. */
+  planEndsOn?: string | null;
+  /** Monthly / Yearly of the latest paid period: what "Renew" buys again. */
+  planCycle?: 'Monthly' | 'Yearly' | null;
+}
+
+export type PlanStateName = 'Trial' | 'Active' | 'Expired' | 'Free';
+
+// ---- Admin screen (/admin, ClassKendra admins only, live API only) ----
+export interface AdminSchool {
+  id: string;
+  name: string;
+  ownerName: string;
+  ownerPhone: string | null;
+  city: string;
+  institutionType: InstitutionType;
+  planCode: string;
+  planName: string | null;
+  state: PlanStateName;
+  /** Trial end or last paid day; null on Free. */
+  endsOn: string | null;
+  /** Negative = ended that many days ago. */
+  daysLeft: number | null;
+  students: number;
+  messagesUsed: number;
+  messageLimit: number;
+  createdAt: string;
+}
+
+export type AdminPaidVia = 'Cash' | 'Bank' | 'UPI' | 'Cheque' | 'Free';
+
+export interface AdminPayment {
+  id: string;
+  planCode: string;
+  planName: string | null;
+  cycle: string;
+  amount: number;
+  /** Created = payment link not paid; Active = paid. */
+  status: string;
+  paidVia: string | null;
+  note: string | null;
+  start: string | null;
+  end: string | null;
+  createdAt: string;
+}
+
+export interface AdminSchoolDetail {
+  school: AdminSchool;
+  payments: AdminPayment[];
+}
+
+export interface AdminPlan {
+  code: string;
+  name: string;
+  institutionType: InstitutionType;
+  monthly: number;
+  yearly: number;
+  maxStudents: number;
+  messages: number;
 }
 
 export type AbsentAlertMode = 'Every' | 'TwoDays' | 'Off';
@@ -111,6 +174,82 @@ export interface Student {
   leftReason?: LeftReason | null;
   leftNote?: string | null;
   remindAfterLeaving?: boolean;
+  /** Schools: transport periods, current (or upcoming) first. Only on GET /students/{id} and after create/edit. */
+  transport?: StudentTransport[] | null;
+}
+
+/** A stretch of time a student uses school transport. */
+export interface StudentTransport {
+  id: string;
+  startDate: string;
+  /** Last day on transport. null = still using it. */
+  endDate: string | null;
+  /** How far the student lives, in km (needed when the school charges by distance). */
+  distanceKm: number | null;
+  /** "3–7 km" when the school charges by distance; null under Flat. */
+  slab: string | null;
+  /** What a whole month costs now, before discounts. null = can't be priced (no km, no class amount). */
+  monthlyAmount: number | null;
+}
+
+/** POST /students/{id}/transport/{start|distance|stop} */
+export interface TransportChange {
+  startDate?: string;
+  distanceKm?: number;
+  /** distance: "yyyy-MM", this month or later. */
+  fromMonth?: string;
+  /** stop: last day. That month is charged in full. */
+  endDate?: string;
+}
+
+/** How a school charges transport. Route/stop pricing may come later. */
+export type TransportModel = 'Flat' | 'DistanceSlab';
+
+/** ₹ per month for students living fromKm up to (not including) toKm. toKm null = "and above". */
+export interface TransportSlab {
+  fromKm: number;
+  toKm: number | null;
+  monthlyAmount: number;
+}
+
+export interface TransportPlan {
+  id: string;
+  model: TransportModel;
+  /** "yyyy-MM": applies from the 1st of this month. */
+  effectiveFrom: string;
+  slabs: TransportSlab[];
+  byName: string;
+  status: 'Past' | 'Current' | 'Scheduled';
+}
+
+export interface TransportRider {
+  id: string;
+  name: string;
+  batchName: string;
+}
+
+/** GET /fees/transport */
+export interface TransportSetup {
+  /** The fee marked as transport in fee setup. null = none yet. */
+  transportHeadId: string | null;
+  transportHeadName: string | null;
+  /** In force this month. null = none yet (charged as Flat). */
+  current: TransportPlan | null;
+  /** A change that starts on a coming month. */
+  scheduled: TransportPlan | null;
+  past: TransportPlan[];
+  /** Students on transport now. */
+  riders: number;
+  /** Students on transport with no km yet. */
+  missingDistance: TransportRider[];
+}
+
+/** PUT /fees/transport */
+export interface TransportPlanInput {
+  model: TransportModel;
+  /** "yyyy-MM", next month or later. */
+  effectiveFrom: string;
+  slabs: TransportSlab[];
 }
 
 export type LeftReason = 'Left' | 'Transferred' | 'PassedOut' | 'Removed';
@@ -168,7 +307,7 @@ export interface Holiday {
 export type ActivityAction =
   | 'PaymentCancelled' | 'StudentLeft' | 'StudentRejoined' | 'FeesWaived'
   | 'HolidayAdded' | 'HolidayRemoved' | 'CheckInRadiusChanged'
-  | 'Refunded' | 'ChargeAdded' | 'OpeningBalanceSet' | 'FeeSettingsChanged' | 'BatchChanged'
+  | 'Refunded' | 'ChargeAdded' | 'OpeningBalanceSet' | 'FeeSettingsChanged' | 'TransportPlanChanged' | 'TransportChanged' | 'BatchChanged'
   | 'DataExported' | 'PromotionUndone' | 'PaymentRestored';
 
 /** A promotion run (GET /students/promotions). canUndo: within 7 days and not undone yet. */
@@ -197,13 +336,15 @@ export interface UndoPromotionResult {
 export interface StudentAttendance {
   /** First day counted this session (joined, moved to this class, or session start). */
   since: string;
+  /** Includes the days they came late. */
   present: number;
   absent: number;
+  late?: number;
   /** null when no register has been marked yet. */
   percent: number | null;
   month: string;
   /** Every register of that month: Present or Absent. */
-  days: { date: string; status: 'Present' | 'Absent' }[];
+  days: { date: string; status: 'Present' | 'Late' | 'Absent' }[];
   /** Last 10 days absent this session, newest first. */
   recentAbsences: string[];
 }
@@ -262,6 +403,8 @@ export interface FeeHead {
   amounts: Record<string, number>;
   /** The admission fee: one-time, charged only to new admissions (at most one). */
   admissionFee?: boolean;
+  /** Schools: the transport fee (at most one). Always optional and monthly; priced by the transport settings. */
+  transport?: boolean;
 }
 
 /** Settings → Admission numbers. "Session" = A-2026-0045, "Serial" = 1251, 1252… (the school's register). */
@@ -293,8 +436,10 @@ export interface FeeSettings {
   /** Discount for the 2nd and later child of a family (same parent phone). */
   siblingDiscountType?: SiblingDiscountType;
   siblingDiscountValue?: number;
-  /** null = every fee; otherwise only this fee. */
+  /** Older apps: null = every fee; otherwise only this fee. Use siblingDiscountHeadIds. */
   siblingDiscountHeadId?: string | null;
+  /** The fees the sibling discount applies to. Empty = every fee. */
+  siblingDiscountHeadIds?: string[];
 }
 
 export type LateFeeType = 'None' | 'Once' | 'PerDay';
@@ -543,6 +688,18 @@ export interface AttendanceSheet {
   saved: boolean;
   /** Set when that day is a holiday: the register can still be saved, but no absent alerts go out. */
   holidayName?: string | null;
+  /** Came late: counted as present. `arrivedAt` (UTC) = when they were marked late; null for a past day. */
+  late?: { studentId: string; arrivedAt: string | null }[];
+}
+
+/** What POST /attendance/{batchId} answers. */
+export interface AttendanceSaved {
+  /** Parents who will get an absent alert… */
+  alerted: number;
+  /** …at this time (UTC). Changing the register before then stops it. */
+  alertsAt?: string | null;
+  /** Parents told their child is present, after an absent alert earlier today. */
+  arrived?: number;
 }
 
 export interface DashboardSummary {
@@ -575,7 +732,12 @@ export interface DashboardInsights {
   messagesThisMonth: number;
   /** Delivered or read, out of messages that left the outbox (0–100). */
   messagesDeliveredPct: number;
+  /** The WhatsApp limit that applies: on the free trial the whole trial's messages (500), otherwise the plan's monthly limit. */
   messageLimit: number;
+  /** Messages counted against messageLimit (whole trial so far, or this month). Older API versions leave it out. */
+  messagesUsed?: number;
+  /** True on the free trial: the limit is for the whole trial, not per month. */
+  messagesTrial?: boolean;
   /** Last 6 months, oldest first. Billed = bills raised that month; collected = receipts dated that month. */
   trend: { month: string; billed: number; collected: number }[];
   /** This month's bills per batch and how much of them is paid. */
@@ -624,6 +786,8 @@ export interface StudentImportRow {
   previousDues?: number;
   /** Optional: what the parent had already paid ahead (₹). */
   advancePaid?: number;
+  /** Optional (the quick-add table sends it). */
+  parentName?: string;
 }
 
 /* ---------- Promotion to the next class ---------- */
@@ -643,7 +807,7 @@ export interface PromotionResult {
 
 /* ---------- WhatsApp message log ---------- */
 
-export type MessageType = 'FeeReminder' | 'AbsentAlert' | 'Receipt' | 'StaffInvite' | 'Admission' | 'LeaveRequest' | 'LeaveAnswer';
+export type MessageType = 'FeeReminder' | 'AbsentAlert' | 'Receipt' | 'StaffInvite' | 'Admission' | 'LeaveRequest' | 'LeaveAnswer' | 'ChildArrived';
 export type MessageStatus = 'Queued' | 'Sent' | 'Delivered' | 'Read' | 'Failed';
 
 /** One row per WhatsApp message (the Notifications outbox). Status comes from the provider's delivery webhook. */

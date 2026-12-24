@@ -1,0 +1,90 @@
+<div class="page">
+  <header class="page-head">
+    <div class="row">
+      <a routerLink="/students" class="icon-btn" aria-label="Back"><app-icon name="chevron-left" /></a>
+      <h1 class="page-title">Add many students</h1>
+    </div>
+    @if (addedTotal() > 0) {
+      <span class="badge ok">{{ addedTotal() }} added</span>
+    }
+  </header>
+
+  @if (batches().length === 0) {
+    <div class="note warn">
+      <app-icon name="info" [size]="18" />
+      <span>Add a {{ labels.l().groupLower }} first, then you can add students to it. <a routerLink="/batches">{{ labels.l().addGroup }}</a></span>
+    </div>
+  }
+
+  <div class="field">
+    <label class="label" for="qa-batch">{{ labels.l().group }}</label>
+    <select id="qa-batch" class="input" [value]="batchId()" (change)="pickBatch($any($event.target).value)"
+            [class.invalid]="submitted() && !batchId()">
+      <option value="" disabled [selected]="!batchId()">Choose</option>
+      @for (b of batches(); track b.id) { <option [value]="b.id" [selected]="b.id === batchId()">{{ b.name }}</option> }
+    </select>
+    <span class="muted" style="font-size: 12px">
+      Everyone in this table goes to {{ batchName() || 'this ' + labels.l().groupLower }}. They're added as existing students:
+      no admission fee and no WhatsApp message.
+    </span>
+  </div>
+
+  <div class="row" style="justify-content: space-between; gap: 8px; flex-wrap: wrap">
+    <span class="muted" style="font-size: 13px">Tip: copy rows from Excel (name, parent name, phone) and paste them into the first box.</span>
+    <button type="button" class="btn btn-ghost sm" (click)="showMore.set(!showMore())" [attr.aria-pressed]="showMore()">
+      {{ showMore() ? 'Hide admission no.' : 'Add admission no.' }}
+    </button>
+  </div>
+
+  <div class="card qa-wrap">
+    <table class="qa-table">
+      <thead>
+        <tr>
+          <th class="qa-no">#</th>
+          @for (c of cols(); track c.id) { <th>{{ c.label }}</th> }
+          <th class="qa-del"><span class="sr-only">Remove</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.key; let i = $index) {
+          <tr [class.bad]="!!problem(r)">
+            <td class="qa-no">{{ i + 1 }}</td>
+            @for (c of cols(); track c.id) {
+              <td>
+                <input class="qa-cell" [id]="'qa-' + i + '-' + c.id" [value]="value(r, c.id)" [placeholder]="c.placeholder"
+                       [attr.inputmode]="c.id === 'phone' ? 'numeric' : null" autocomplete="off"
+                       [attr.aria-label]="c.label + ', row ' + (i + 1)"
+                       (input)="set(r.key, c.id, $any($event.target).value)"
+                       (keydown.enter)="onEnter($event, i, c.id)"
+                       (paste)="onPaste($event, i, c.id)">
+              </td>
+            }
+            <td class="qa-del">
+              <button type="button" class="icon-btn plain" [attr.aria-label]="'Remove row ' + (i + 1)" (click)="removeRow(r.key)">
+                <app-icon name="x" [size]="16" />
+              </button>
+            </td>
+          </tr>
+          @if (problem(r)) {
+            <tr class="qa-problem"><td></td><td [attr.colspan]="cols().length + 1">{{ problem(r) }}</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <button type="button" class="btn btn-dashed block" (click)="addRows()">
+    <app-icon name="plus" [size]="18" [stroke]="2" /> 10 more rows
+  </button>
+
+  @if (error()) { <div class="note warn" role="alert">{{ error() }}</div> }
+
+  <div class="form-actions">
+    <button type="button" class="btn btn-primary lg block" [disabled]="busy()" (click)="save()">
+      @if (busy()) { Saving… }
+      @else if (filled().length) { Save {{ filled().length }} {{ filled().length === 1 ? 'student' : 'students' }} }
+      @else { Save students }
+    </button>
+    <a routerLink="/students" class="btn btn-ghost block">Done</a>
+  </div>
+</div>

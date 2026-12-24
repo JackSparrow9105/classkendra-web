@@ -65,7 +65,11 @@ export class Settings {
       { path: '/holidays', icon: 'calendar-check', title: 'Holidays', sub: 'No absent alerts or fee reminders on these days' },
       { path: '/downloads', icon: 'download', title: 'Download to Excel', sub: 'Day-book, receipts, fees, students — and all your data' },
     ];
-    if (!this.auth.isOwner()) return office;
+    // ClassKendra admin (you): every school's plan.
+    const admin: SettingLink[] = this.auth.user()?.isAdmin
+      ? [{ path: '/admin', icon: 'crown', title: 'Admin: all schools', sub: 'Activate or extend plans paid by bank, UPI or cash' }]
+      : [];
+    if (!this.auth.isOwner()) return [...office, ...admin];
     return [
       ...office,
       {
@@ -77,6 +81,7 @@ export class Settings {
       { path: '/staff', icon: 'user-plus', title: 'Staff and teachers', sub: 'Who can sign in and what they can do' },
       { path: '/activity', icon: 'clock', title: 'Activity log', sub: 'Cancelled payments, students who left, waived fees: who and why' },
       { path: '/plans', icon: 'crown', title: 'Plan and billing', sub: 'Trial, plans and message usage' },
+      ...admin,
     ];
   });
 
@@ -117,7 +122,7 @@ export class Settings {
       },
       error: (e) => {
         this.staffNotify.set(n);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }
@@ -173,7 +178,7 @@ export class Settings {
       },
       error: (e) => {
         this.admBusy.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }
@@ -194,7 +199,7 @@ export class Settings {
     if (!c) return;
     this.centre.setMessageSettings(on, c.absentAlerts ?? 'Every').subscribe({
       next: () => this.toast.show(on ? 'Parents will get a WhatsApp receipt for every payment' : 'WhatsApp receipts turned off'),
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 
@@ -204,7 +209,7 @@ export class Settings {
     if (!c) return;
     this.centre.setMessageSettings(c.sendReceipts ?? true, c.absentAlerts ?? 'Every', on).subscribe({
       next: () => this.toast.show(on ? 'Parents will get a WhatsApp admission confirmation' : 'Admission confirmations turned off'),
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 
@@ -219,7 +224,7 @@ export class Settings {
     }[mode];
     this.centre.setMessageSettings(c.sendReceipts ?? true, mode).subscribe({
       next: () => this.toast.show(msg),
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 
@@ -311,7 +316,7 @@ export class Settings {
     if (!confirm(this.i18n.t('Turn off the app PIN on your account?'))) return;
     this.auth.removePin().subscribe({
       next: () => this.toast.show(this.i18n.t('App PIN turned off')),
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 

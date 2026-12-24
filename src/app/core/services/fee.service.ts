@@ -15,6 +15,8 @@ import {
   RefundMode,
   FeeSettings,
   FeeSetupRequest,
+  TransportPlanInput,
+  TransportSetup,
   Payment,
   PaymentView,
   RecordPaymentRequest,
@@ -28,6 +30,13 @@ import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 
 export type FeeTab = 'Pending' | 'Paid' | 'All';
+
+/** POST /fees/remind(-all). notSent + message: the WhatsApp messages ran out part-way (free trial total or monthly limit). */
+export interface RemindResult {
+  sent: number;
+  notSent?: number;
+  message?: string;
+}
 
 export interface FeeSetup {
   settings: FeeSettings | null;
@@ -45,6 +54,21 @@ export class FeeService {
     if (!environment.useMock) return this.api.get<FeeSetup>('fees/setup');
     const s = this.mock.snapshot;
     return this.mock.respond({ settings: s.feeSettings, heads: s.heads }, 150);
+  }
+
+  /** GET /fees/transport — how the school charges transport (schools, live API only). */
+  getTransport(): Observable<TransportSetup> {
+    return this.api.get<TransportSetup>('fees/transport');
+  }
+
+  /** PUT /fees/transport — new rates (Flat or distance slabs) from the 1st of a coming month. */
+  saveTransport(input: TransportPlanInput): Observable<TransportSetup> {
+    return this.api.put<TransportSetup>('fees/transport', input);
+  }
+
+  /** DELETE /fees/transport/{id} — cancel a change that hasn't started yet. */
+  cancelScheduledTransport(id: string): Observable<TransportSetup> {
+    return this.api.delete<TransportSetup>(`fees/transport/${id}`);
   }
 
   /**
@@ -168,16 +192,21 @@ export class FeeService {
     });
   }
 
-  /** POST /fees/remind  { studentIds } — one WhatsApp per family listing everything unpaid (outbox row; Hangfire sends). */
-  remind(studentIds: string[]): Observable<{ sent: number }> {
-    if (!environment.useMock) return this.api.post<{ sent: number }>('fees/remind', { studentIds });
+  /**
+   * POST /fees/remind  { studentIds } — one WhatsApp per family listing everything unpaid (outbox row; Hangfire sends).
+   * Messages used up: an error with the reason when nothing was sent; notSent + message when they ran out part-way.
+   */
+  remind(studentIds: string[]): Observable<RemindResult> {
+    if (!environment.useMock) return this.api.post<RemindResult>('fees/remind', { studentIds });
     let sent = 0;
+    let notSent = 0;
     this.mock.update((s) => {
       const lang = s.centre?.messageLanguage ?? 'en';
       for (const id of studentIds) {
         const st = s.students.find((x) => x.id === id);
         const pending = s.dues.filter((d) => d.studentId === id && d.status !== 'Paid');
         if (!st || !pending.length) continue;
+        if (!this.mock.canSendMessage()) { notSent++; continue; }
         pending.forEach((d) => d.remindersSent++);
         const amount = pending.reduce((t, d) => t + d.amount - d.paidAmount, 0);
         const oldest = pending.map((d) => d.dueDate).sort()[0]!;
@@ -193,12 +222,13 @@ export class FeeService {
         sent++;
       }
     });
-    return this.mock.respond({ sent }, 300);
+    if (notSent && !sent) return this.mock.fail(this.mock.messageLimitText());
+    return this.mock.respond(notSent ? { sent, notSent, message: this.mock.messageLimitText() } : { sent }, 300);
   }
 
   /** POST /fees/remind-all?month= — every family with something unpaid up to that month. */
-  remindAll(month = monthKey()): Observable<{ sent: number }> {
-    if (!environment.useMock) return this.api.post<{ sent: number }>(`fees/remind-all?month=${month}`);
+  remindAll(month = monthKey()): Observable<RemindResult> {
+    if (!environment.useMock) return this.api.post<RemindResult>(`fees/remind-all?month=${month}`);
     const ids = [...new Set(this.mock.snapshot.dues.filter((d) => d.status !== 'Paid' && d.month <= month).map((d) => d.studentId))];
     return this.remind(ids);
   }

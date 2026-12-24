@@ -28,7 +28,7 @@
       <div class="grid-2">
         <div class="field">
           <label class="label" [for]="'hf-' + h.key">How often</label>
-          <select [id]="'hf-' + h.key" class="input" [ngModel]="h.frequency" (ngModelChange)="updateHead(h.key, { frequency: $event })">
+          <select [id]="'hf-' + h.key" class="input" [ngModel]="h.frequency" [disabled]="h.transport" (ngModelChange)="updateHead(h.key, { frequency: $event })">
             @for (f of frequencies; track f[0]) { <option [value]="f[0]">{{ f[1] }}</option> }
           </select>
         </div>
@@ -36,14 +36,24 @@
           <span class="label">Who pays</span>
           <div class="seg" role="radiogroup" [attr.aria-label]="'Who pays ' + h.name">
             <button type="button" role="radio" [class.on]="!h.optional" [attr.aria-checked]="!h.optional"
-                    (click)="updateHead(h.key, { optional: false })">Everyone</button>
+                    [disabled]="h.transport" (click)="updateHead(h.key, { optional: false })">Everyone</button>
             <button type="button" role="radio" [class.on]="h.optional" [attr.aria-checked]="h.optional"
                     (click)="updateHead(h.key, { optional: true })">Opted in</button>
           </div>
         </div>
       </div>
-      @if (h.optional) {
+      @if (h.optional && !h.transport) {
         <span class="muted small-note">Only students you tick on their profile pay this (like transport).</span>
+      }
+      @if (labels.isSchool() && h.optional) {
+        <button type="button" class="switch-row compact-switch" role="switch" [attr.aria-checked]="h.transport"
+                (click)="setTransport(h.key, !h.transport)">
+          This is the transport fee
+          <span class="switch" [class.on]="h.transport"></span>
+        </button>
+      }
+      @if (h.transport) {
+        <span class="muted small-note">Charged monthly to students on transport, from their start date. The amounts below are used while transport is charged at a flat rate per class.{{ h.id ? '' : ' Save once to set distance slabs.' }}</span>
       }
 
       <ng-container *ngTemplateOutlet="amountsTpl; context: { $implicit: h }" />
@@ -53,6 +63,10 @@
   <button type="button" class="btn btn-dashed block" (click)="addHead()">
     <app-icon name="plus" [size]="18" [stroke]="2" /> Add another fee
   </button>
+
+  @if (labels.isSchool() && savedTransport(); as t) {
+    <app-transport-settings [headName]="t.name" />
+  }
 
   <section class="card head-card" aria-labelledby="adm-fee-title">
     <div class="adm-head">
@@ -152,12 +166,16 @@
             <div class="input-group"><span class="prefix">{{ settings().siblingDiscountType === 'Percent' ? '%' : '₹' }}</span>
               <input id="sb-value" type="text" inputmode="numeric" placeholder="10" [ngModel]="settings().siblingDiscountValue || ''" (ngModelChange)="setLate({ siblingDiscountValue: num($event) })"></div>
           </div>
-          <div class="field">
-            <label class="label" for="sb-head">On</label>
-            <select id="sb-head" class="input" [ngModel]="settings().siblingDiscountHeadId ?? ''" (ngModelChange)="setLate({ siblingDiscountHeadId: $event || null })">
-              <option value="">Every fee</option>
-              @for (h of savedHeads(); track h.key) { <option [value]="h.id">{{ h.name }} only</option> }
-            </select>
+        </div>
+        <div class="field">
+          <span class="label">On which fees</span>
+          <div class="chips wrap" role="group" aria-label="Fees the sibling discount applies to">
+            <button type="button" class="chip" [class.on]="siblingHeadIds().length === 0" [attr.aria-pressed]="siblingHeadIds().length === 0"
+                    (click)="setLate({ siblingDiscountHeadIds: [], siblingDiscountHeadId: null })">Every fee</button>
+            @for (h of savedHeads(); track h.key) {
+              <button type="button" class="chip" [class.on]="siblingHeadIds().includes(h.id)" [attr.aria-pressed]="siblingHeadIds().includes(h.id)"
+                      (click)="toggleSiblingHead(h.id)">{{ h.name }}</button>
+            }
           </div>
         </div>
         <span class="muted small-note">Applies to unpaid fees straight away. A student with their own "Sibling" discount keeps that one instead.</span>

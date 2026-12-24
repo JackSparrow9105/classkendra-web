@@ -52,18 +52,25 @@
       <div class="note"><app-icon name="info" [size]="18" /><span>{{ 'Holiday' | t }}: {{ h }}. {{ 'You can still mark an extra class, but parents are not alerted.' | t }}</span></div>
     }
 
-    <div class="grid-2">
+    <div class="counts">
       <div class="count-card ok"><span>{{ 'Present' | t }}</span><strong>{{ presentCount() }}</strong></div>
       <div class="count-card warn"><span>{{ 'Absent' | t }}</span><strong>{{ absentCount() }}</strong></div>
+      <div class="count-card late"><span>{{ 'Late' | t }}</span><strong>{{ lateCount() }}</strong></div>
     </div>
 
     @if (saved() && !dirty()) {
       <div class="note ok" role="status"><app-icon name="check" [size]="18" [stroke]="2.2" /> {{ 'Saved for this day. Tap a name to change it.' | t }}</div>
     } @else {
-      <p class="hint muted">{{ 'Everyone starts as present. Tap a student who is absent.' | t }}</p>
+      <p class="hint muted">{{ 'Everyone starts as present. Tap once for absent, twice for late.' | t }}</p>
     }
 
-    @if (!loading() && students().length === 0) {
+    @if (failed()) {
+    <div class="card stack" role="alert" style="align-items: center; text-align: center; padding: 28px">
+      <strong>{{ "Couldn't load this register" | t }}</strong>
+      <span class="muted">{{ 'Check your internet connection and try again.' | t }}</span>
+      <button type="button" class="btn btn-primary" (click)="load()">{{ 'Try again' | t }}</button>
+    </div>
+    } @else if (!loading() && students().length === 0) {
       <div class="card stack" style="align-items: flex-start">
         <strong>{{ 'No students in this {group}' | t: { group: (labels.l().groupLower | t) } }}</strong>
         @if (!auth.isTeacher()) { <a routerLink="/students/new" class="btn btn-outline sm">Add student</a> }
@@ -72,11 +79,10 @@
 
     <div class="stack" style="gap: 8px">
       @for (s of students(); track s.id) {
-        <button type="button" class="att-row" [class.absent]="absent().has(s.id)"
-                [attr.aria-pressed]="absent().has(s.id)" (click)="toggle(s.id)">
+        <button type="button" class="att-row" [class.absent]="absent().has(s.id)" [class.late]="late().has(s.id)" (click)="toggle(s.id)">
           <span class="att-avatar">{{ initials(s.name) }}</span>
           <span class="att-name">{{ s.name }}</span>
-          <span class="att-chip">{{ (absent().has(s.id) ? 'Absent' : 'Present') | t }}</span>
+          <span class="att-chip">{{ statusOf(s.id) | t }}{{ lateTime(s.id) }}</span>
         </button>
       }
     </div>

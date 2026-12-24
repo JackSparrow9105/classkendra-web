@@ -152,6 +152,8 @@ export class DashboardService {
       messagesThisMonth: monthMessages.length,
       messagesDeliveredPct: sent.length ? Math.round((delivered.length / sent.length) * 100) : 0,
       messageLimit: s.centre?.messageLimit ?? 0,
+      messagesUsed: s.centre?.messagesUsed ?? 0,
+      messagesTrial: s.centre?.plan === 'Trial',
       trend,
       batches,
       recentPayments,

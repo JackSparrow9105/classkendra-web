@@ -147,6 +147,6 @@ export class Downloads {
           this.toast.show('Download failed. Please try again.');
         }
       });
-    } else this.toast.show(errorMessage(e));
+    } else this.toast.error(errorMessage(e));
   }
 }

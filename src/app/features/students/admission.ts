@@ -94,7 +94,7 @@ export class Admission {
       },
       error: (e) => {
         this.resending.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }

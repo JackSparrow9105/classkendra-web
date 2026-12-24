@@ -260,3 +260,69 @@
   margin-left: 6px;
   vertical-align: 1px;
 }
+
+/* Quick-add table: one student per row, typed like a spreadsheet */
+.qa-wrap {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.qa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 10px 6px 6px;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 2px 4px;
+    border-top: 1px solid #eef0f5;
+  }
+
+  .qa-no {
+    width: 28px;
+    text-align: right;
+    color: var(--muted);
+    font-size: 12px;
+    padding-left: 8px;
+  }
+
+  .qa-del {
+    width: 36px;
+  }
+
+  tr.bad .qa-cell {
+    background: #fff4f4;
+  }
+
+  .qa-problem td {
+    border-top: 0;
+    color: #c62828;
+    font-size: 12px;
+    padding: 0 6px 6px;
+  }
+}
+
+.qa-cell {
+  width: 100%;
+  min-width: 110px;
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 8px;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+
+  &:focus {
+    outline: 2px solid var(--accent);
+    background: var(--surface);
+  }
+}

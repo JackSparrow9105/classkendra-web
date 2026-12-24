@@ -40,6 +40,8 @@ export class StudentList {
   /** Students matching the search and filters (all pages). */
   protected readonly total = signal(0);
   protected readonly loading = signal(true);
+  /** The list could not be loaded. Shown instead of "nothing here", which would be wrong. */
+  protected readonly failed = signal(false);
   protected readonly loadingMore = signal(false);
   protected readonly search = signal('');
   protected readonly batchId = signal<string>('');
@@ -95,6 +97,11 @@ export class StudentList {
     this.searchTimer = setTimeout(() => this.load(), 300);
   }
 
+  /** Adding from a class: the form opens with that class filled in. */
+  protected batchQuery(): Record<string, string> {
+    return this.batchId() ? { batch: this.batchId() } : {};
+  }
+
   protected pickBatch(id: string): void {
     this.batchId.set(id);
     this.load();
@@ -117,7 +124,8 @@ export class StudentList {
   }
 
   /** First page for the current search and filters. */
-  private load(): void {
+  protected load(): void {
+    this.failed.set(false);
     this.fetch(1, ++this.request);
   }
 
@@ -147,9 +155,15 @@ export class StudentList {
           this.loadingMore.set(false);
         },
         error: (e) => {
+          if (request !== this.request) return;
           this.loading.set(false);
           this.loadingMore.set(false);
-          this.toast.show(errorMessage(e));
+          if (page === 1) {
+            this.list.set([]);
+            this.total.set(0);
+            this.failed.set(true);
+          }
+          this.toast.error(errorMessage(e));
         },
       });
   }

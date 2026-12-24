@@ -181,7 +181,7 @@ export class Holidays {
         this.toast.show('Holiday removed');
         this.load();
       },
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 
@@ -193,7 +193,7 @@ export class Holidays {
       },
       error: (e) => {
         this.loaded.set(true);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }

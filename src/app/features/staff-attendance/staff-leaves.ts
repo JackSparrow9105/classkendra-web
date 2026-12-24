@@ -99,7 +99,7 @@ export class StaffLeaves {
         this.list.set(l);
         this.loaded.set(true);
       },
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 
@@ -127,7 +127,7 @@ export class StaffLeaves {
       },
       error: (e) => {
         this.busy.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }

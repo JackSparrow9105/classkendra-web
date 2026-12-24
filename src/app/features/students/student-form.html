@@ -1,4 +1,4 @@
-<form class="page" [formGroup]="form" (ngSubmit)="save(false)" novalidate>
+<form class="page" [formGroup]="form" (ngSubmit)="save(!isEdit() && !isNew())" novalidate>
   <header class="page-head">
     <div class="row">
       <a [routerLink]="isEdit() ? ['/students', id()] : '/students'" class="icon-btn" aria-label="Back"><app-icon name="chevron-left" /></a>
@@ -26,6 +26,9 @@
         Joining now. Gets an admission number{{ admissionHead() ? ', the admission fee' : '' }} and a WhatsApp confirmation to the parent.
       } @else {
         Already studying here before you started ClassKendra. No admission fee and no WhatsApp message.
+        @if (!isEdit()) {
+          <a routerLink="/students/quick-add" [queryParams]="batchIdValue() ? { batch: batchIdValue() } : {}">Adding a whole class? Type them all in a table.</a>
+        }
       }
     </span>
   </div>
@@ -118,8 +121,33 @@
           <label class="opt-fee">
             <input type="checkbox" [checked]="optedIn().includes(h.id)" (change)="toggleOptional(h.id)">
             <span>{{ h.name }}</span>
-            <span class="muted">{{ rupees(h.amounts[batchIdValue()] ?? 0) }}</span>
+            <span class="muted">{{ h.transport && byDistance() ? 'by distance' : rupees(h.amounts[batchIdValue()] ?? 0) }}</span>
           </label>
+        }
+        @if (transportTicked()) {
+          <div class="grid-2" style="margin-top: 8px">
+            @if (transportStarting()) {
+              <div class="field">
+                <label class="label" for="s-tr-start">Transport from</label>
+                <input id="s-tr-start" class="input" type="date" [value]="transportStart() || (isEdit() ? '' : form.controls.joinedOn.value)"
+                       (change)="transportStart.set($any($event.target).value)">
+              </div>
+            }
+            <div class="field">
+              <label class="label" for="s-tr-km">Distance from school <span class="muted" style="font-weight: 400">{{ byDistance() ? 'km' : 'km, optional' }}</span></label>
+              <input id="s-tr-km" class="input" type="text" inputmode="decimal" placeholder="e.g. 4.5"
+                     [value]="transportKm()" (input)="setKm($any($event.target).value)">
+            </div>
+          </div>
+          <span class="muted" style="font-size: 12px">
+            @if (kmChanged()) {
+              The new distance applies from this month. Bills already paid don't change.
+            } @else if (transportStarting()) {
+              Starting mid-month: only the days left in that month are charged, with next month's fees.
+            } @else if (currentTransport(); as t) {
+              On transport since {{ t.startDate }}{{ t.slab ? ' · ' + t.slab : '' }}{{ t.monthlyAmount ? ' · ' + rupees(t.monthlyAmount) + ' a month' : '' }}. Untick to stop it from today (this month is still charged).
+            }
+          </span>
         }
       </fieldset>
     }
@@ -138,8 +166,7 @@
         <button type="submit" class="btn btn-primary lg block" [disabled]="busy()">Confirm admission</button>
         <button type="button" class="btn btn-outline lg block" [disabled]="busy()" (click)="save(true)">Confirm and add another</button>
       } @else {
-        <button type="button" class="btn btn-primary lg block" [disabled]="busy()" (click)="save(true)">Save and add another</button>
-        <button type="submit" class="btn btn-outline lg block" [disabled]="busy()">Save and close</button>
+        <button type="submit" class="btn btn-primary lg block" [disabled]="busy()">Save and add another</button>
       }
     }
   </div>

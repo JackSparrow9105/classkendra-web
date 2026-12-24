@@ -3,6 +3,14 @@ export function rupees(amount: number): string {
   return '₹' + Math.round(amount).toLocaleString('en-IN');
 }
 
+/** Short amount for chart labels: 374000 -> "3.74L", 24520 -> "24.5K". */
+export function shortAmount(n: number): string {
+  if (n >= 1e7) return (n / 1e7).toFixed(2) + 'Cr';
+  if (n >= 1e5) return (n / 1e5).toFixed(2) + 'L';
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+  return String(Math.round(n));
+}
+
 export function initials(name: string): string {
   return name
     .split(' ')

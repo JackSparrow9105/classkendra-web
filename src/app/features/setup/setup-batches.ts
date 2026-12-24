@@ -3,9 +3,10 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { concat, of } from 'rxjs';
 import { catchError, toArray } from 'rxjs/operators';
-import { Batch } from '../../core/models/models';
+import { Batch, Student } from '../../core/models/models';
 import { LabelService, SCHOOL_CLASSES, SECTIONS, schoolGroupName } from '../../core/labels';
 import { BatchService } from '../../core/services/batch.service';
+import { StudentService } from '../../core/services/student.service';
 import { CentreService } from '../../core/services/centre.service';
 import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { BottomSheet } from '../../shared/bottom-sheet';
@@ -22,6 +23,7 @@ import { formatTime } from './time';
 })
 export class SetupBatches {
   private readonly batchService = inject(BatchService);
+  private readonly studentService = inject(StudentService);
   private readonly centre = inject(CentreService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -39,7 +41,25 @@ export class SetupBatches {
   protected readonly batches = signal<Batch[]>([]);
   protected readonly loading = signal(true);
   protected readonly editing = signal<Batch | 'new' | null>(null);
-  protected readonly sections = signal<string[]>(['A']);
+  /** No section is picked by default: many schools (rural ones especially) don't have sections. */
+  protected readonly sections = signal<string[]>([]);
+  /** Editing a class that has no sections yet: several sections can be picked, and the class is split. */
+  protected readonly canSplit = computed(() => {
+    const e = this.editing();
+    return e === 'new' || (!!e && this.labels.isSchool() && !e.section && !!e.className);
+  });
+  protected readonly splitting = computed(() => {
+    const e = this.editing();
+    return !!e && e !== 'new' && this.canSplit() && this.sections().length > 0;
+  });
+  /** Second step of a split: the students now in the class, and the section the school picked for each. */
+  protected readonly step = signal<'edit' | 'assign'>('edit');
+  protected readonly splitStudents = signal<Student[]>([]);
+  protected readonly assignments = signal<Record<string, string>>({});
+  protected readonly assignedCount = computed(() => {
+    const a = this.assignments();
+    return this.splitStudents().filter((st) => !!a[st.id]).length;
+  });
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly submitted = signal(false);
@@ -62,9 +82,12 @@ export class SetupBatches {
   protected open(b: Batch | 'new'): void {
     this.error.set('');
     this.submitted.set(false);
+    this.step.set('edit');
+    this.splitStudents.set([]);
+    this.assignments.set({});
     if (b === 'new') {
       this.form.reset({ name: '', days: 'Mon–Sat', startTime: '16:00', endTime: '17:00', className: this.nextClass() });
-      this.sections.set(['A']);
+      this.sections.set([]);
     } else {
       this.form.reset({
         name: b.name,
@@ -79,10 +102,27 @@ export class SetupBatches {
   }
 
   protected toggleSection(s: string): void {
-    const editingExisting = this.editing() !== 'new';
+    const multi = this.canSplit();
     this.sections.update((list) =>
-      editingExisting ? [s] : list.includes(s) ? list.filter((x) => x !== s) : [...list, s].sort(),
+      list.includes(s) ? list.filter((x) => x !== s) : multi ? [...list, s].sort() : [s],
     );
+    // While splitting a class the class itself can't change (its students stay in that class).
+    const e = this.editing();
+    if (e && e !== 'new' && this.splitting()) this.form.controls.className.setValue(e.className ?? '1');
+  }
+
+  protected assign(studentId: string, section: string): void {
+    this.assignments.update((a) => ({ ...a, [studentId]: section }));
+  }
+
+  /** "Everyone in A": the school's own choice, made in one tap. */
+  protected assignAll(section: string): void {
+    this.assignments.set(Object.fromEntries(this.splitStudents().map((st) => [st.id, section])));
+  }
+
+  protected backToEdit(): void {
+    this.step.set('edit');
+    this.error.set('');
   }
 
   protected save(): void {
@@ -137,8 +177,18 @@ export class SetupBatches {
       endTime: null,
     });
 
+    if (current !== 'new' && this.splitting()) {
+      this.split(current);
+      return;
+    }
     if (current !== 'new') {
       this.run(this.batchService.update(current.id, make(sections[0] ?? null)), () => this.editing.set(null));
+      return;
+    }
+    // "Class 1" already exists without sections: add the sections to it, so its students get asked about.
+    const plain = this.batches().find((b) => b.className === className && !b.section);
+    if (plain && sections.length) {
+      this.error.set(`${plain.name} already exists without sections. Close this, tap ${plain.name} and pick its sections there.`);
       return;
     }
     const list = sections.length ? sections : [null];
@@ -154,6 +204,57 @@ export class SetupBatches {
         this.reload();
         if (!failed.length) this.editing.set(null);
       }
+    });
+  }
+
+  /** Step 1 of a split: if the class has students, ask where each one goes; otherwise split straight away. */
+  private split(current: Batch): void {
+    if (this.step() === 'assign') {
+      this.sendSplit(current);
+      return;
+    }
+    this.busy.set(true);
+    this.studentService.list({ batchId: current.id }).subscribe({
+      next: (list) => {
+        this.busy.set(false);
+        this.splitStudents.set(list);
+        // Only one section: there's nowhere else to go, so nothing to ask.
+        if (list.length === 0 || this.sections().length === 1) {
+          const only = this.sections()[0]!;
+          this.assignments.set(Object.fromEntries(list.map((st) => [st.id, only])));
+          this.sendSplit(current);
+        } else {
+          this.assignments.set({});
+          this.step.set('assign');
+        }
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(e));
+      },
+    });
+  }
+
+  private sendSplit(current: Batch): void {
+    const className = current.className ?? '1';
+    const left = this.splitStudents().length - this.assignedCount();
+    if (left > 0) {
+      this.error.set(`Pick a section for every student (${left} left).`);
+      return;
+    }
+    const sections = this.sections().map((section) => ({ section, name: schoolGroupName(className, section) }));
+    this.busy.set(true);
+    this.batchService.splitSections(current.id, { sections, assignments: this.assignments() }).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.editing.set(null);
+        this.toast.show(`${current.name} now has sections ${this.sections().join(', ')}`);
+        this.reload();
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(e));
+      },
     });
   }
 

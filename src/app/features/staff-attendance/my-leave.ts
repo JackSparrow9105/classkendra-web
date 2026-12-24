@@ -130,7 +130,7 @@ export class MyLeave {
         this.toast.show('Request withdrawn');
         this.load();
       },
-      error: (e) => this.toast.show(errorMessage(e)),
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
 }

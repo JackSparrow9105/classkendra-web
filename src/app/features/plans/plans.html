@@ -8,7 +8,11 @@
 
   @if (centre.centre(); as c) {
     <section class="hero status">
-      @if (c.plan === 'Trial') {
+      @if (c.plan === 'Trial' && c.planState === 'Expired') {
+        <span class="hero-label">Free trial</span>
+        <span class="status-title">Ended</span>
+        <span class="hero-label">Ended {{ niceDate(c.trialEndsOn) }}. Choose a plan below to keep adding fees and attendance. Your data is safe.</span>
+      } @else if (c.plan === 'Trial') {
         <span class="hero-label">Free trial</span>
         <span class="status-title">{{ centre.trialDaysLeft() }} days left</span>
         <span class="hero-label">Ends {{ niceDate(c.trialEndsOn) }}. Your data stays safe whatever you decide.</span>
@@ -19,15 +23,38 @@
       } @else {
         <span class="hero-label">Current plan</span>
         <span class="status-title">{{ currentPlanName() }}</span>
+        @if (c.planEndsOn) {
+          <span class="hero-label">
+            @if (c.planState === 'Expired') {
+              Ended {{ niceDate(c.planEndsOn) }}. Renew to keep adding fees and attendance. Your data is safe.
+            } @else if (centre.renewSoon()) {
+              Paid until {{ niceDate(c.planEndsOn) }}: {{ planDaysText() }}. Renewing now adds the time after that date.
+            } @else {
+              Paid until {{ niceDate(c.planEndsOn) }}.
+            }
+          </span>
+        }
+        @if (renewPlan(); as p) {
+          <!-- One tap to pay for the same plan and cycle again (the reminder's link opens this page). -->
+          <button type="button" class="btn btn-primary" [disabled]="busyPlan() !== null" (click)="renew(p)">
+            {{ busyPlan() === p.code ? 'Opening payment…' : 'Renew ' + p.name + ' · ' + rupees(renewCycle() === 'yearly' ? p.yearly : p.monthly) + (renewCycle() === 'yearly' ? ' / year' : ' / month') }}
+          </button>
+        }
       }
       <div class="stack" style="gap: 6px">
         <div class="row" style="justify-content: space-between">
-          <span class="hero-label">WhatsApp messages this month</span>
+          <!-- Free trial: one allowance for the whole trial. Plans: per month. -->
+          <span class="hero-label">{{ c.plan === 'Trial' ? 'WhatsApp messages in your free trial' : 'WhatsApp messages this month' }}</span>
           <span class="hero-label">{{ c.messagesUsed }} / {{ c.messageLimit }}</span>
         </div>
         <div class="progress" role="progressbar" [attr.aria-valuenow]="usagePct()" aria-valuemin="0" aria-valuemax="100">
           <span [style.width.%]="usagePct()"></span>
         </div>
+        @if (c.messageLimit && c.messagesUsed >= c.messageLimit) {
+          <span class="hero-label">
+            {{ c.plan === 'Trial' ? 'All free trial messages are used. Reminders, receipts and alerts will not go out on WhatsApp until you choose a plan.' : "This month's messages are used. They start again on the 1st, or upgrade to send more." }}
+          </span>
+        }
       </div>
     </section>
   }

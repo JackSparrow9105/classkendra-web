@@ -8,12 +8,13 @@ import { FeeService, FeeTab } from '../../core/services/fee.service';
 import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { initials, isoDate, monthKey, monthName, niceDate, rupees } from '../../shared/format';
 import { Icon } from '../../shared/icon';
+import { TPipe } from '../../core/i18n/i18n.service';
 import { ToastService } from '../../shared/toast';
 import { PaymentSheet } from './payment-sheet';
 
 @Component({
   selector: 'app-fee-list',
-  imports: [FormsModule, RouterLink, Icon, PaymentSheet],
+  imports: [FormsModule, RouterLink, Icon, TPipe, PaymentSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './fee-list.html',
   styleUrl: './fees.scss',
@@ -39,6 +40,8 @@ export class FeeList {
   private request = 0;
   protected readonly batches = signal<Batch[]>([]);
   protected readonly loading = signal(true);
+  /** The list could not be loaded. Shown instead of "nothing here", which would be wrong. */
+  protected readonly failed = signal(false);
   protected readonly settings = signal<FeeSettings | null | undefined>(undefined);
   protected readonly reminding = signal(false);
 
@@ -120,10 +123,19 @@ export class FeeList {
 
   protected remindAll(): void {
     this.reminding.set(true);
-    this.fees.remindAll(this.month()).subscribe((res) => {
-      this.reminding.set(false);
-      this.toast.show(`${res.sent} reminders queued on WhatsApp`);
-      this.load();
+    this.fees.remindAll(this.month()).subscribe({
+      error: (e) => {
+        // e.g. "Your free trial's 500 WhatsApp messages are used up. Choose a plan to keep sending messages."
+        this.reminding.set(false);
+        this.toast.error(errorMessage(e), 7000);
+      },
+      next: (res) => {
+        this.reminding.set(false);
+        // WhatsApp messages ran out part-way (free trial total or monthly limit): say how many weren't sent.
+        if (res.notSent) this.toast.show(`${res.sent} reminders queued, ${res.notSent} not sent. ${res.message ?? ''}`, 7000);
+        else this.toast.show(`${res.sent} reminders queued on WhatsApp`);
+        this.load();
+      },
     });
   }
 
@@ -135,7 +147,8 @@ export class FeeList {
   }
 
   /** First page for the current tab, month, search and batch. */
-  private load(): void {
+  protected load(): void {
+    this.failed.set(false);
     this.fetch(1, ++this.request);
   }
 
@@ -157,9 +170,15 @@ export class FeeList {
         this.loadingMore.set(false);
       },
       error: (e) => {
+        if (request !== this.request) return;
         this.loading.set(false);
         this.loadingMore.set(false);
-        this.toast.show(errorMessage(e));
+        if (page === 1) {
+          this.rows.set([]);
+          this.total.set(0);
+          this.failed.set(true);
+        }
+        this.toast.error(errorMessage(e));
       },
     });
   }

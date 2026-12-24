@@ -77,7 +77,7 @@ export class Reports {
       },
       error: (e) => {
         this.downloading.set(false);
-        this.toast.show(errorMessage(e));
+        this.toast.error(errorMessage(e));
       },
     });
   }

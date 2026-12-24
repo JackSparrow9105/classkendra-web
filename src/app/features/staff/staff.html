@@ -42,8 +42,36 @@
 </div>
 
 @if (editing(); as current) {
-  <app-bottom-sheet [title]="current === 'new' ? 'Add staff' : 'Edit staff'" (closed)="editing.set(null)">
+  <app-bottom-sheet [title]="confirming() ? 'Give this access?' : current === 'new' ? 'Add staff' : 'Edit staff'" (closed)="editing.set(null)">
     <form class="stack" [formGroup]="form" (ngSubmit)="save()" novalidate style="gap: 14px">
+      @if (confirming()) {
+        <div class="who">
+          <span class="avatar accent">{{ initials(form.controls.name.value) }}</span>
+          <div class="list-main">
+            <strong>{{ form.controls.name.value }}</strong>
+            <span class="muted">{{ role() === 'Teacher' ? 'Teacher' : 'Office staff' }} · +91 {{ form.controls.phone.value }}</span>
+          </div>
+        </div>
+
+        <section class="access can" aria-labelledby="can-title">
+          <h3 id="can-title">They can</h3>
+          <ul>
+            @for (x of access().can; track x) { <li><app-icon name="check" [size]="18" [stroke]="2.4" /><span>{{ x }}</span></li> }
+          </ul>
+        </section>
+        <section class="access cannot" aria-labelledby="cannot-title">
+          <h3 id="cannot-title">They can't</h3>
+          <ul>
+            @for (x of access().cannot; track x) { <li><app-icon name="x" [size]="18" [stroke]="2.2" /><span>{{ x }}</span></li> }
+          </ul>
+        </section>
+
+        <p class="muted check-number">Anyone who can sign in with this number gets this access. Check that it's right.</p>
+        <button type="submit" class="btn btn-primary lg block" [disabled]="busy()">
+          {{ busy() ? 'Saving…' : current === 'new' ? 'Yes, add and send invite' : 'Yes, change access' }}
+        </button>
+        <button type="button" class="btn btn-ghost" [disabled]="busy()" (click)="confirming.set(false)">Go back and edit</button>
+      } @else {
       <div class="seg" role="radiogroup" aria-label="Role">
         <button type="button" role="radio" [class.on]="role() === 'Teacher'" [attr.aria-checked]="role() === 'Teacher'" (click)="role.set('Teacher')">Teacher</button>
         <button type="button" role="radio" [class.on]="role() === 'Staff'" [attr.aria-checked]="role() === 'Staff'" (click)="role.set('Staff')">Office staff</button>
@@ -82,9 +110,10 @@
           <button type="button" class="btn btn-outline danger" (click)="remove()"><app-icon name="trash" [size]="18" /> Remove</button>
         }
         <button type="submit" class="btn btn-primary lg" style="flex: 1" [disabled]="busy()">
-          {{ current === 'new' ? 'Add and send invite' : 'Save' }}
+          {{ current === 'new' ? 'Next: check access' : 'Save' }}
         </button>
       </div>
+      }
     </form>
   </app-bottom-sheet>
 }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, centreGuard, guestGuard, lockedGuard, officeGuard, ownerGuard, signedInGuard, staffMemberGuard, teacherGuard } from './core/guards/guards';
+import { adminGuard, authGuard, centreGuard, guestGuard, lockedGuard, officeGuard, ownerGuard, signedInGuard, staffMemberGuard, teacherGuard } from './core/guards/guards';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -18,6 +18,9 @@ export const routes: Routes = [
   { path: 'setup/centre', canActivate: [authGuard], loadComponent: () => import('./features/setup/setup-centre').then((m) => m.SetupCentre) },
   { path: 'setup/batches', canActivate: [centreGuard, ownerGuard], loadComponent: () => import('./features/setup/setup-batches').then((m) => m.SetupBatches) },
 
+  // ClassKendra admin: every school's plan (Admin:Phones in the API). Works without a centre of your own.
+  { path: 'admin', canActivate: [authGuard, adminGuard], loadComponent: () => import('./features/admin/admin').then((m) => m.Admin) },
+
   // Main app inside the shell (bottom nav on phone, side nav on desktop)
   {
     path: '',
@@ -28,6 +31,7 @@ export const routes: Routes = [
       { path: 'home', canActivate: [teacherGuard], loadComponent: () => import('./features/dashboard/teacher-home').then((m) => m.TeacherHome) },
       { path: 'students', loadComponent: () => import('./features/students/student-list').then((m) => m.StudentList) },
       { path: 'students/new', canActivate: [officeGuard], loadComponent: () => import('./features/students/student-form').then((m) => m.StudentForm) },
+      { path: 'students/quick-add', canActivate: [officeGuard], loadComponent: () => import('./features/students/quick-add').then((m) => m.QuickAdd) },
       { path: 'students/import', canActivate: [officeGuard], loadComponent: () => import('./features/students/student-import').then((m) => m.StudentImport) },
       // Teachers get a read-only profile (details and attendance, no fees) for students of their own classes.
       { path: 'students/:id', loadComponent: () => import('./features/students/student-detail').then((m) => m.StudentDetail) },

@@ -1,0 +1,106 @@
+<section class="stack" aria-labelledby="tr-title">
+  <h2 class="label" id="tr-title">Transport charges</h2>
+  <div class="card stack" style="gap: 12px">
+    @if (loadError()) {
+      <div class="note warn" role="alert">{{ loadError() }}</div>
+    } @else if (!setup()) {
+      <span class="muted small-note">Loading…</span>
+    } @else {
+      @let s = setup()!;
+      <div class="due-row">
+        <span class="muted">{{ headName() }} is charged</span>
+        <strong>{{ currentModel() === 'Flat' ? 'Flat per class' : 'By distance' }}</strong>
+      </div>
+      @if (s.current?.model === 'DistanceSlab') {
+        <div class="amounts">
+          @for (sl of s.current!.slabs; track sl.fromKm) {
+            <div class="fee-row"><span>{{ slabText(sl) }}</span><strong>{{ rupees(sl.monthlyAmount) }} / month</strong></div>
+          }
+        </div>
+      }
+      <span class="muted small-note">
+        {{ s.riders }} student{{ s.riders === 1 ? '' : 's' }} on transport now. A student who starts mid-month pays only the days left in that month, billed with the next month's fees; after that, every month is charged in full.
+      </span>
+
+      @if (s.scheduled; as next) {
+        <div class="note">
+          <span>
+            From <strong>{{ monthLabel(next.effectiveFrom) }}</strong>: {{ planText(next) }}{{ next.model === 'DistanceSlab' ? ': ' + scheduledSlabs() : '' }}.
+            <button type="button" class="btn btn-ghost" style="padding: 0 4px; height: auto" (click)="cancelScheduled(next)">Cancel this change</button>
+          </span>
+        </div>
+      }
+
+      @if (s.missingDistance.length > 0) {
+        <div class="note warn">
+          <span>
+            {{ s.missingDistance.length }} student{{ s.missingDistance.length === 1 ? ' has' : 's have' }} no distance yet
+            ({{ s.missingDistance.slice(0, 3).map(r => r.name).join(', ') }}{{ s.missingDistance.length > 3 ? '…' : '' }}).
+            Add their km on their profile before charging by distance.
+          </span>
+        </div>
+      }
+
+      @if (!editing()) {
+        <button type="button" class="btn btn-outline block" (click)="startEdit()">
+          <app-icon name="edit" [size]="16" /> Change how transport is charged
+        </button>
+      } @else {
+        <div class="seg" role="radiogroup" aria-label="How transport is charged">
+          <button type="button" role="radio" [class.on]="model() === 'Flat'" [attr.aria-checked]="model() === 'Flat'" (click)="model.set('Flat')">Flat per class</button>
+          <button type="button" role="radio" [class.on]="model() === 'DistanceSlab'" [attr.aria-checked]="model() === 'DistanceSlab'" (click)="model.set('DistanceSlab')">By distance</button>
+        </div>
+
+        @if (model() === 'Flat') {
+          <span class="muted small-note">Every student on transport pays the {{ headName() }} amount set for their class above.</span>
+        } @else {
+          <div class="stack" style="gap: 8px">
+            @for (r of slabs(); track r.key; let i = $index; let last = $last) {
+              <div class="row" style="gap: 6px; align-items: center">
+                <div class="input-group" style="flex: 1">
+                  <input [attr.aria-label]="'Slab ' + (i + 1) + ' from km'" type="text" inputmode="decimal" [ngModel]="r.fromKm" disabled>
+                  <span class="prefix">to</span>
+                  @if (last) {
+                    <input [attr.aria-label]="'Slab ' + (i + 1) + ' to km'" type="text" value="and above" disabled>
+                  } @else {
+                    <input [attr.aria-label]="'Slab ' + (i + 1) + ' to km'" type="text" inputmode="decimal" placeholder="km"
+                           [ngModel]="r.toKm" (ngModelChange)="setKm(r, 'toKm', $event)">
+                  }
+                  <span class="prefix">km</span>
+                </div>
+                <div class="input-group" style="width: 120px">
+                  <span class="prefix">₹</span>
+                  <input [attr.aria-label]="'Slab ' + (i + 1) + ' rupees per month'" type="text" inputmode="numeric" placeholder="0"
+                         [ngModel]="r.amount" (ngModelChange)="setAmount(r, $event)">
+                </div>
+                @if (slabs().length > 1) {
+                  <button type="button" class="icon-btn plain" [attr.aria-label]="'Remove slab ' + (i + 1)" (click)="removeSlab(r)">
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                }
+              </div>
+            }
+            <button type="button" class="btn btn-dashed block" (click)="addSlab()">
+              <app-icon name="plus" [size]="16" [stroke]="2" /> Add a slab
+            </button>
+            <span class="muted small-note">₹ per month. A slab includes its first km, not its last: with 0–3 and 3–7, exactly 3 km pays the 3–7 rate.</span>
+          </div>
+        }
+
+        <div class="due-row">
+          <label for="tr-from" class="muted">New rates from</label>
+          <input id="tr-from" type="month" class="input compact wide" [min]="minMonth" [ngModel]="from()" (ngModelChange)="from.set($event || minMonth)">
+        </div>
+        <span class="muted small-note">Starts on the 1st of that month for every student on transport. Bills already raised never change.</span>
+
+        @if (error()) { <div class="note warn" role="alert">{{ error() }}</div> }
+        <div class="row" style="gap: 8px">
+          <button type="button" class="btn btn-ghost" (click)="editing.set(false)">Cancel</button>
+          <button type="button" class="btn btn-primary" style="flex: 1" [disabled]="busy()" (click)="save()">
+            {{ busy() ? 'Saving…' : 'Save transport rates' }}
+          </button>
+        </div>
+      }
+    }
+  </div>
+</section>

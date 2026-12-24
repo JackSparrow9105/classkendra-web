@@ -33,6 +33,14 @@
             <span>{{ b.days }} · {{ formatTime(b.startTime) }}–{{ formatTime(b.endTime) }}</span>
           }
         </div>
+        @if (manage()) {
+          <a class="btn btn-ghost sm" [routerLink]="['/students/new']" [queryParams]="{ batch: b.id }"
+             [attr.aria-label]="'Add a student to ' + b.name">
+            <app-icon name="plus" [size]="16" [stroke]="2" /> Student
+          </a>
+          <a class="btn btn-ghost sm" [routerLink]="['/students/quick-add']" [queryParams]="{ batch: b.id }"
+             [attr.aria-label]="'Add many students to ' + b.name">Add many</a>
+        }
         <button type="button" class="icon-btn plain" [attr.aria-label]="'Edit ' + b.name" (click)="open(b)">
           <app-icon name="edit" [size]="18" />
         </button>
@@ -57,19 +65,55 @@
 </div>
 
 @if (editing(); as current) {
-  <app-bottom-sheet [title]="(current === 'new' ? 'New ' : 'Edit ') + labels.l().groupLower" (closed)="editing.set(null)">
+  <app-bottom-sheet [title]="step() === 'assign' ? 'Which section?' : (current === 'new' ? 'New ' : 'Edit ') + labels.l().groupLower" (closed)="editing.set(null)">
+    @if (step() === 'assign' && current !== 'new') {
+      <div class="stack">
+        <p class="muted" style="margin: 0">
+          {{ current.name }} has {{ splitStudents().length }} students. Pick a section for each one.
+          Their fees and attendance history stay with them.
+        </p>
+        <div class="row" style="gap: 8px; flex-wrap: wrap">
+          @for (s of sections(); track s) {
+            <button type="button" class="btn btn-outline sm" (click)="assignAll(s)">Everyone in {{ s }}</button>
+          }
+        </div>
+        <div class="card card--list split-list">
+          @for (st of splitStudents(); track st.id) {
+            <div class="list-row">
+              <div class="list-main"><span class="list-title">{{ st.name }}</span></div>
+              <div class="split-pick" role="radiogroup" [attr.aria-label]="'Section for ' + st.name">
+                @for (s of sections(); track s) {
+                  <button type="button" class="chip" role="radio" [class.on]="assignments()[st.id] === s"
+                          [attr.aria-checked]="assignments()[st.id] === s" (click)="assign(st.id, s)">{{ s }}</button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+        <span class="muted" style="font-size: 12px">{{ assignedCount() }} of {{ splitStudents().length }} picked</span>
+        @if (error()) { <div class="note warn" role="alert">{{ error() }}</div> }
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-outline" (click)="backToEdit()">Back</button>
+          <button type="button" class="btn btn-primary lg" [disabled]="busy() || assignedCount() < splitStudents().length" (click)="save()">
+            Save sections
+          </button>
+        </div>
+      </div>
+    } @else {
     <form class="stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (labels.isSchool()) {
+        @if (!splitting()) {
         <div class="field">
           <label class="label" for="b-class">Class</label>
           <select id="b-class" class="input" formControlName="className">
             @for (c of classOptions; track c) { <option [value]="c">{{ classLabel(c) }}</option> }
           </select>
         </div>
+        }
         <fieldset class="plain stack">
           <legend class="label">
-            {{ current === 'new' ? 'Sections' : 'Section' }}
-            @if (current === 'new') { <span class="muted hint">Pick all sections this class has</span> }
+            {{ canSplit() ? 'Sections' : 'Section' }}
+            @if (canSplit()) { <span class="muted hint">Only if this class has sections</span> }
           </legend>
           <div class="section-pick">
             @for (s of sectionOptions; track s) {
@@ -78,6 +122,9 @@
             }
           </div>
           <span class="muted" style="font-size: 12px">No sections? Leave all unselected.</span>
+          @if (splitting() && sections().length > 1) {
+            <span class="muted" style="font-size: 12px">Next, you'll pick which section each student of {{ current === 'new' ? '' : current.name }} goes to.</span>
+          }
         </fieldset>
       } @else {
         <div class="field">
@@ -112,9 +159,11 @@
         }
         <button type="submit" class="btn btn-primary lg" [disabled]="busy()">
           @if (labels.isSchool() && current === 'new' && sections().length > 1) { Add {{ sections().length }} sections }
+          @else if (splitting() && sections().length > 1) { Next }
           @else { Save {{ labels.l().groupLower }} }
         </button>
       </div>
     </form>
+    }
   </app-bottom-sheet>
 }

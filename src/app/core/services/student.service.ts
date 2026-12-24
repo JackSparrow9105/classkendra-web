@@ -2,12 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { MockDb } from '../mock/mock-db';
-import { Concession, PromotionRunView, StudentAttendance, StudentLeaveRequest, StudentLeaveResult, UndoPromotionResult, PromotionRequest, PromotionResult, Student, StudentImportRow, StudentPage } from '../models/models';
+import { Concession, StudentTransport, TransportChange, PromotionRunView, StudentAttendance, StudentLeaveRequest, StudentLeaveResult, UndoPromotionResult, PromotionRequest, PromotionResult, Student, StudentImportRow, StudentPage } from '../models/models';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 
 /** Concessions are managed through their own endpoints, so they're not part of the student form. */
-export type StudentInput = Omit<Student, 'id' | 'active' | 'concessions' | 'admissionNo' | 'admissionMessageSent' | 'isNewAdmission'> & {
+export type StudentInput = Omit<Student, 'id' | 'active' | 'concessions' | 'admissionNo' | 'admissionMessageSent' | 'isNewAdmission' | 'transport'> & {
   /** POST only: false = no WhatsApp admission confirmation for this student. */
   sendConfirmation?: boolean;
   /** Typed from the register. Empty on create = made automatically; empty on edit = unchanged. */
@@ -18,6 +18,11 @@ export type StudentInput = Omit<Student, 'id' | 'active' | 'concessions' | 'admi
   waiveAdmissionFee?: boolean;
   /** Edit, when the batch changes: true = this month's unpaid fees are charged at the new batch's amounts. */
   chargeNewBatchThisMonth?: boolean;
+  /** Transport ticked and not running yet: first day (yyyy-MM-dd). Empty = joining date (create) or today (edit). */
+  transportStart?: string;
+  /** How far the student lives (km). Needed when the school charges transport by distance.
+   *  On edit, a different km for a student already on transport applies from this month. */
+  transportKm?: number | null;
 };
 
 export interface ImportResult {
@@ -82,6 +87,21 @@ export class StudentService {
   /** POST /students/{id}/rejoin — brings back a student who left (also the undo for a mistake). */
   rejoin(id: string, batchId?: string): Observable<Student> {
     return this.api.post<Student>(`students/${id}/rejoin`, { batchId: batchId ?? null });
+  }
+
+  /** GET /students/{id}/transport — transport periods, current (or upcoming) first. Live API only. */
+  transport(id: string): Observable<StudentTransport[]> {
+    return this.api.get<StudentTransport[]>(`students/${id}/transport`);
+  }
+
+  /**
+   * POST /students/{id}/transport/{start|distance|stop} → Student. Live API only.
+   *  start     { startDate, distanceKm }  earlier months of the session are billed straight away
+   *  distance  { distanceKm, fromMonth }  from the 1st of that month (this month or later)
+   *  stop      { endDate }                that month is charged in full; later unpaid bills are cancelled
+   */
+  changeTransport(id: string, action: 'start' | 'distance' | 'stop', req: TransportChange): Observable<Student> {
+    return this.api.post<Student>(`students/${id}/transport/${action}`, req);
   }
 
   /** GET /students/{id} */
@@ -270,7 +290,7 @@ export class StudentService {
         s.students.push({
           id: this.mock.id('stu'),
           name: r.name.trim(),
-          parentName: '',
+          parentName: r.parentName?.trim() ?? '',
           parentPhone: phone,
           batchId: batch.id,
           joinedOn: new Date().toISOString().slice(0, 10),

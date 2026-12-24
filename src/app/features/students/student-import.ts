@@ -8,7 +8,7 @@ import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { Icon, IconName } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 
-type Method = 'manual' | 'file' | 'whatsapp';
+type Method = 'manual' | 'table' | 'file' | 'whatsapp';
 
 /** Your support WhatsApp number for the "send us your register" option. */
 const SUPPORT_WHATSAPP = '919999999999';
@@ -28,12 +28,13 @@ export class StudentImport {
   protected readonly labels = inject(LabelService);
 
   protected readonly options: { id: Method; icon: IconName; title: string; desc: string }[] = [
+    { id: 'table', icon: 'users', title: 'Type in a whole class', desc: 'Pick the class once, then type names and numbers row by row, like Excel.' },
     { id: 'manual', icon: 'user-plus', title: 'Add one by one', desc: 'Name, parent number and class or batch. About 15 seconds each.' },
     { id: 'file', icon: 'upload', title: 'Upload a list', desc: 'Already have your students in Excel? Save it as CSV and upload.' },
     { id: 'whatsapp', icon: 'whatsapp', title: 'Send us your register', desc: 'Share photos of your register on WhatsApp. We enter it within 24 hours.' },
   ];
 
-  protected readonly method = signal<Method>('manual');
+  protected readonly method = signal<Method>('table');
   protected readonly batches = signal<Batch[]>([]);
   protected readonly rows = signal<StudentImportRow[]>([]);
   protected readonly fileName = signal('');
@@ -48,6 +49,7 @@ export class StudentImport {
   protected next(): void {
     const m = this.method();
     if (m === 'manual') this.router.navigate(['/students/new'], { queryParams: { type: 'existing' } });
+    if (m === 'table') this.router.navigate(['/students/quick-add']);
     if (m === 'whatsapp') {
       const text = encodeURIComponent('Hi, please add my students to ClassKendra. Sending photos of my register.');
       window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, '_blank', 'noopener');
