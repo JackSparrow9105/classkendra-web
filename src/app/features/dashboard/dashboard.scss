@@ -10,7 +10,6 @@
 }
 
 .head-actions { gap: 8px; flex-shrink: 0; }
-.desk-flex,
 .desk-date { display: none; }
 .school { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -48,7 +47,7 @@
   gap: 18px;
   padding: 20px;
   border-radius: 20px;
-  background: var(--accent);
+  background: var(--side);
   color: #fff;
 }
 
@@ -71,7 +70,17 @@
 }
 
 .money-amount { font-size: clamp(34px, 9vw, 42px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-.money-side { font-size: 22px; font-weight: 700; line-height: 1.4; }
+.money-side { font-size: 22px; font-weight: 700; line-height: 1.4; color: var(--sun); }
+
+.progress {
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #5a52d6;
+  overflow: hidden;
+
+  > span { display: block; height: 100%; border-radius: 999px; background: var(--sun); }
+}
 
 .bars {
   list-style: none;
@@ -79,7 +88,8 @@
   padding: 0;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 120px);
+  justify-content: space-around;
   gap: 10px;
 
   li { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
@@ -96,9 +106,9 @@
   align-items: flex-end;
   border-radius: 7px;
   overflow: hidden;
-  background: #7a73f0;
+  background: #4a42b8;
 
-  > span { width: 100%; background: #fff; }
+  > span { width: 100%; background: #a9a4fa; }
 }
 
 .now .bar > span { background: var(--sun); }
@@ -133,18 +143,17 @@
 
 .quick {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: auto;
   padding-top: 10px;
 
   a {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-height: 68px;
+    gap: 8px;
+    min-height: 48px;
     padding: 8px 6px;
     border-radius: 14px;
     background: var(--accent-tint);
@@ -171,47 +180,33 @@
 .class-card {
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--surface);
-  color: var(--ink);
+  gap: 2px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 14px;
+  line-height: 1.35;
   text-decoration: none;
   transition: transform 0.12s ease;
 
   &:hover { transform: translateY(-2px); }
 }
 
-.class-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 8px 14px;
-  background: var(--tone-bg);
-  font-size: 12px;
-  line-height: 1.25;
-  color: var(--ink-2);
+.class-name {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 
-  strong { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--tone-ink); }
-  strong.long { font-size: 15px; letter-spacing: -0.01em; line-height: 1.2; }
-  /* A long batch name goes above its time and teacher. */
-  &:has(.long) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  &.long { font-size: 18px; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
 }
 
-.class-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; font-size: 13px; }
-.class-line { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); strong { color: var(--ink); } .meter + & { margin-top: 4px; } }
-.class-add { color: var(--accent-dark); }
+.class-sub { font-size: 13px; }
+.class-here { margin-top: auto; padding-top: 14px; font-size: 15px; }
+.class-here.compact { display: none; }
 .show-all { margin-top: 12px; }
-
-.meter {
-  height: 7px;
-  border-radius: 999px;
-  background: var(--border);
-  overflow: hidden;
-
-  > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
-  &.ok > span { background: #0b8a62; }
-}
 
 /* ---------- Late fees and payments ---------- */
 .lists .card { padding: 18px 20px 12px; min-width: 0; }
@@ -352,7 +347,6 @@
   animation: shimmer 1.2s infinite;
 }
 
-.hero-skel { height: 220px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -362,6 +356,21 @@
 
 /* Small phones: "49 days late" gets its own line, and the buttons are narrower. */
 @media (max-width: 479px) {
+  /* Keep the phone page short. The late list and "Remind all" are one tap away (To do today, Fees); reports have the rest. */
+  .late-card,
+  .facts,
+  .bars,
+  .quick,
+  .class-sub,
+  .class-here.wide,
+  .lists .person:nth-of-type(n + 4) { display: none; }
+  .class-here.compact { display: block; }
+
+  .classes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .classes:has(.long) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .class-card { padding: 11px 12px; border-radius: 16px; }
+  .class-name { font-size: 24px; &.long { font-size: 16px; } }
+  .class-here { padding-top: 6px; font-size: 14px; }
   .dot { display: none; }
   .late-days { display: block; }
   .person .btn { padding: 0 12px; }
@@ -370,7 +379,6 @@
 /* ---------- Computer ---------- */
 @media (min-width: 960px) {
   .mobile-only { display: none; }
-  .desk-flex { display: inline-flex; }
   .desk-date { display: block; }
 
   .page.dash { max-width: 1360px; gap: 20px; padding-top: 20px; padding-bottom: 48px; }

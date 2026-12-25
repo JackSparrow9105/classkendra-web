@@ -1,0 +1,77 @@
+/* Sized by the banner around it (dashboard.scss, .hero): centred above the greeting, or to the right of it. */
+:host {
+  display: block;
+  height: 100%;
+}
+
+.scene {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  transition: background 1s;
+}
+
+svg {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: var(--art, 200px);
+  aspect-ratio: 760 / 300;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--art, 200px) * 0.127);
+}
+
+/* Beside the greeting */
+@container live (min-width: 860px) {
+  svg {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
+
+.room {
+  cursor: pointer;
+
+  rect {
+    fill: #54607f;
+    transition: fill 0.8s;
+  }
+
+  text {
+    fill: #fff;
+    font-weight: 800;
+    text-anchor: middle;
+  }
+
+  &:hover rect {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+}
+
+.marked rect { fill: #fff7d1; }
+.marked text { fill: #6b4300; }
+.later rect { fill: #a9b2c9; }
+.later text { fill: #1f2740; }
+.blank { cursor: default; rect { fill: #54607f; opacity: 0.35; stroke: none !important; } }
+
+/* A register that should have been saved by now, still seen when the lights are off */
+.night .room rect,
+.off rect { fill: #46507a; }
+.night .marked rect { fill: #fff3b8; }
+.night .open rect { stroke: #ffc845; stroke-width: 2.5; }
+
+.drops {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.8;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}

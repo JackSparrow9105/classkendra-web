@@ -1,0 +1,80 @@
+/* ---------- The school banner ---------- */
+/* Phone: drawing on top, greeting below. From 860px wide: greeting in the sky, building on the right. */
+.live {
+  container: live / inline-size;
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.live-scene {
+  --art: min(270px, 52cqw);
+  height: calc(var(--art) + 34px);
+}
+
+.live-top {
+  position: absolute;
+  inset: 10px 12px auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--ink);
+
+  .night & { color: #fff; }
+  .trial-pill { min-height: 40px; }
+  .night & .trial-pill { background: #fff; color: var(--side); }
+}
+
+.live-text {
+  padding: 16px 18px 18px;
+
+  h1 { margin: 2px 0 4px; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; }
+  p { margin: 0; min-height: 1.45em; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+}
+
+.live-date { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+
+.live-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+
+  .btn { min-height: 50px; padding: 6px 12px; font-size: 15px; line-height: 1.2; text-align: center; white-space: normal; }
+}
+
+.live-btn { background: var(--side); color: #fff; &:hover { background: var(--side-hover); } }
+
+@container live (min-width: 860px) {
+  .live-scene {
+    --art: min(300px, calc((100cqw - 430px) * 0.448));
+    height: 340px;
+  }
+
+  .live-text {
+    position: absolute;
+    left: 32px;
+    bottom: 60px;
+    width: 390px;
+    padding: 0;
+
+    h1 { font-size: 38px; line-height: 1.12; letter-spacing: -0.035em; }
+    p { font-size: 17px; color: #1f2740; }
+  }
+
+  .live-date { font-size: 15px; color: #2b3350; }
+  .live-actions { display: flex; margin-top: 18px; .btn { padding-inline: 22px; } }
+
+  .night .live-text { color: #fff; p, .live-date { color: #e4e2ff; } }
+  .night .live-btn { background: #fff; color: var(--side); }
+}
+
+.live-skel { height: 340px; border-radius: 24px; }
+
+/* The sidebar already shows the school name and the plan. */
+@media (min-width: 960px) {
+  .live-top { display: none; }
+}

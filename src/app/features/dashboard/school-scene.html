@@ -1,0 +1,65 @@
+@let p = paint();
+<div class="scene" [class]="sky()" role="img" [attr.aria-label]="label()" [style.background]="p.sky">
+  <div class="ground" [style.background]="p.grass"></div>
+  <svg viewBox="0 0 760 300" aria-hidden="true">
+    <circle [attr.cx]="sun().x" [attr.cy]="sun().y" r="24" [attr.fill]="p.sun" [attr.opacity]="sky() === 'rain' ? 0 : 1" />
+    @for (c of clouds(); track $index) {
+      <g [attr.fill]="p.cloud" [attr.transform]="'translate(' + c.x + ' ' + c.y + ')'">
+        <rect y="16" width="100" height="23" rx="11.5" /><rect x="24" width="52" height="32" rx="16" />
+      </g>
+    }
+
+    <g [attr.fill]="p.trees">
+      <circle cx="60" cy="236" r="44" /><circle cx="22" cy="246" r="34" /><circle cx="706" cy="234" r="46" /><circle cx="746" cy="244" r="36" />
+    </g>
+    <rect x="-60" y="262" width="900" height="40" [attr.fill]="p.grass" />
+    <g [attr.fill]="p.trunk"><rect x="56" y="222" width="8" height="42" /><rect x="702" y="222" width="8" height="42" /></g>
+
+    <!-- Building -->
+    <rect x="100" y="104" width="560" height="160" [attr.fill]="p.wall" />
+    <g [attr.fill]="p.trim">
+      <rect x="90" y="92" width="580" height="16" rx="3" />
+      @if (grid().rows < 3) { <rect x="100" y="180" width="560" height="8" /> }
+      <rect x="100" y="250" width="560" height="14" />
+    </g>
+    @if (grid().rows === 1) {
+      <g [attr.fill]="p.door">
+        @for (x of [118, 184, 250, 468, 534, 600]; track x) { <path [attr.d]="'M' + x + ' 250v-34a21 21 0 0 1 42 0v34z'" /> }
+      </g>
+    }
+    <path d="M379 14v34" stroke="#5b6175" stroke-width="4" /><path d="M381 14l38 10-38 11z" fill="#ffc845" />
+    <rect x="318" y="76" width="124" height="188" [attr.fill]="p.tower" />
+    <path d="M306 78l74-36 74 36z" [attr.fill]="p.trim" />
+    <circle cx="380" cy="112" r="24" fill="#fff" [attr.stroke]="p.trim" stroke-width="5" />
+    <g stroke="#0e1325" stroke-linecap="round">
+      <path d="M380 112v-10" stroke-width="4.5" [attr.transform]="hands().h" /><path d="M380 112v-16" stroke-width="3" [attr.transform]="hands().m" />
+    </g>
+    <path d="M352 264v-62a28 28 0 0 1 56 0v62z" [attr.fill]="p.gate" /><path d="M380 176v88" [attr.stroke]="p.tower" stroke-width="3" />
+
+    <!-- One window per class -->
+    @for (r of windows(); track r.key) {
+      <g class="room" [class]="r.look" (click)="r.id && open.emit(r.id)">
+        @if (r.name) { <title>{{ r.name }}</title> }
+        <rect [attr.x]="r.x" [attr.y]="r.y" [attr.width]="r.w" [attr.height]="r.h" rx="5" />
+        @for (l of r.lines; track $index) {
+          <text [attr.x]="r.x + r.w / 2" [attr.y]="l.y" [attr.font-size]="r.size">{{ l.text }}</text>
+        }
+      </g>
+    }
+
+    @if (bus()) {
+      <!-- Smaller and in front when there are classrooms on the ground floor, so it hides no window -->
+      <g [attr.transform]="grid().rows > 1 ? 'translate(118 91) scale(0.68)' : null">
+      <rect x="500" y="222" width="150" height="50" rx="9" fill="#ffc845" /><rect x="500" y="252" width="150" height="6" fill="#3b2a00" />
+      <g fill="#2e2787">
+        <rect x="510" y="231" width="24" height="17" rx="3" /><rect x="540" y="231" width="24" height="17" rx="3" /><rect x="570" y="231" width="24" height="17" rx="3" /><rect x="602" y="231" width="40" height="17" rx="3" />
+      </g>
+      <circle cx="532" cy="273" r="11" fill="#0e1325" /><circle cx="620" cy="273" r="11" fill="#0e1325" /><circle cx="532" cy="273" r="4" fill="#d6d9e4" /><circle cx="620" cy="273" r="4" fill="#d6d9e4" />
+      </g>
+    }
+    @if (sky() === 'rain') {
+      <g fill="#9fc3da"><ellipse cx="210" cy="284" rx="60" ry="6" /><ellipse cx="560" cy="288" rx="76" ry="6" /></g>
+      <path class="drops" d="M30 20l-6 18M96 96l-6 18M150 30l-6 18M212 66l-6 18M262 14l-6 18M300 84l-6 18M468 22l-6 18M520 70l-6 18M572 18l-6 18M690 78l-6 18M734 24l-6 18M28 150l-6 18M84 196l-6 18M676 170l-6 18M730 206l-6 18M328 30l-6 18M438 60l-6 18M640 66l-6 18" />
+    }
+  </svg>
+</div>

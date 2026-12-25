@@ -1,26 +1,59 @@
 <div class="page dash">
-  <header class="page-head">
-    <div class="hello">
-      <h1 class="page-title">{{ greeting | t }}@if (firstName()) {, {{ firstName() }}}</h1>
-      <span class="muted desk-date">{{ today }}</span>
-      <span class="muted mobile-only school">{{ centre.centre()?.name }}</span>
-    </div>
-    <div class="row head-actions">
-      @if (centre.trialDaysLeft() !== null) {
-        <a routerLink="/plans" class="trial-pill mobile-only">
-          <app-icon name="crown" [size]="16" /> {{ '{n} days left' | t: { n: centre.trialDaysLeft() ?? 0 } }}
-        </a>
-      } @else if (auth.isOwner() && (centre.renewSoon() || centre.planEnded())) {
-        <!-- Paid plan ends within 7 days, or the plan has ended: one tap to renew. -->
-        <a routerLink="/plans" [queryParams]="{ renew: 1 }" class="trial-pill mobile-only">
-          <app-icon name="crown" [size]="16" /> {{ (centre.planEnded() ? 'Plan ended · Renew' : 'Renew plan') | t }}
-        </a>
-      }
-      @if (setupDone()) {
-        <a routerLink="/fees" class="btn btn-primary desk-flex">{{ 'Collect fee' | t }}</a>
-      }
-    </div>
-  </header>
+  @if (setupDone()) {
+    <!-- The school, live: see school-scene.ts -->
+    <header class="live" [class.night]="night()">
+      <app-school-scene class="live-scene" [rooms]="rooms()" [now]="now()" [school]="centre.centre()?.institutionType !== 'Coaching'" [label]="dayLine()" (open)="openRoom($event)" />
+      <div class="live-top mobile-only">
+        <strong class="school">{{ centre.centre()?.name }}</strong>
+        @if (centre.trialDaysLeft() !== null) {
+          <a routerLink="/plans" class="trial-pill mobile-only">
+            <app-icon name="crown" [size]="16" /> {{ '{n} days left' | t: { n: centre.trialDaysLeft() ?? 0 } }}
+          </a>
+        } @else if (auth.isOwner() && (centre.renewSoon() || centre.planEnded())) {
+          <!-- Paid plan ends within 7 days, or the plan has ended: one tap to renew. -->
+          <a routerLink="/plans" [queryParams]="{ renew: 1 }" class="trial-pill mobile-only">
+            <app-icon name="crown" [size]="16" /> {{ (centre.planEnded() ? 'Plan ended · Renew' : 'Renew plan') | t }}
+          </a>
+        }
+      </div>
+      <div class="live-text">
+        <span class="live-date">{{ today() }}</span>
+        <h1>{{ greeting() | t }}@if (firstName()) {, {{ firstName() }}}</h1>
+        <p>{{ dayLine() }}</p>
+        <div class="live-actions">
+          @if (markButton(); as m) {
+            <a class="btn btn-sun" routerLink="/attendance" [queryParams]="{ batch: m.batch }">{{ m.text }}</a>
+            <a class="btn live-btn" routerLink="/fees">{{ 'Collect fee' | t }}</a>
+          } @else {
+            <a class="btn btn-sun" routerLink="/fees">{{ 'Collect fee' | t }}</a>
+            <a class="btn live-btn" routerLink="/students/new">{{ 'New admission' | t }}</a>
+          }
+        </div>
+      </div>
+    </header>
+  } @else if (!data() && !failed()) {
+    <div class="skeleton live-skel"></div>
+  } @else {
+    <header class="page-head">
+      <div class="hello">
+        <h1 class="page-title">{{ greeting() | t }}@if (firstName()) {, {{ firstName() }}}</h1>
+        <span class="muted desk-date">{{ today() }}</span>
+        <span class="muted mobile-only school">{{ centre.centre()?.name }}</span>
+      </div>
+      <div class="row head-actions">
+        @if (centre.trialDaysLeft() !== null) {
+          <a routerLink="/plans" class="trial-pill mobile-only">
+            <app-icon name="crown" [size]="16" /> {{ '{n} days left' | t: { n: centre.trialDaysLeft() ?? 0 } }}
+          </a>
+        } @else if (auth.isOwner() && (centre.renewSoon() || centre.planEnded())) {
+          <!-- Paid plan ends within 7 days, or the plan has ended: one tap to renew. -->
+          <a routerLink="/plans" [queryParams]="{ renew: 1 }" class="trial-pill mobile-only">
+            <app-icon name="crown" [size]="16" /> {{ (centre.planEnded() ? 'Plan ended · Renew' : 'Renew plan') | t }}
+          </a>
+        }
+      </div>
+    </header>
+  }
 
   @if (auth.role() === 'Staff') { <app-staff-checkin-card /> }
 
@@ -98,7 +131,8 @@
               </div>
             }
           </div>
-          @if (trend().length > 0) {
+          <span class="progress" aria-hidden="true"><span [style.width.%]="collectedPct() > 100 ? 100 : collectedPct()"></span></span>
+          @if (trend().length > 1) {
             <ol class="bars" [attr.aria-label]="'Last 6 months' | t">
               @for (m of trend(); track m.key) {
                 <li [class.now]="$last" [title]="m.title">
@@ -131,9 +165,8 @@
             </div>
           }
           <div class="quick">
-            <a routerLink="/fees"><app-icon name="wallet" />{{ 'Collect fee' | t }}</a>
-            <a routerLink="/attendance"><app-icon name="calendar-check" />{{ 'Mark attendance' | t }}</a>
             <a routerLink="/students/new"><app-icon name="user-plus" />{{ 'New admission' | t }}</a>
+            <a routerLink="/reports"><app-icon name="chart" />{{ 'Reports' | t }}</a>
           </div>
         </section>
       </div>
@@ -143,28 +176,23 @@
       <section aria-labelledby="cls-title">
         <div class="section-title classes-title">
           <h2 id="cls-title">{{ (d.studentCount > 0 ? '{groups} today' : 'Your {groups} are ready to fill') | t: { groups: d.studentCount > 0 ? (labels.l().groups | t) : (labels.l().groupsLower | t) } }}</h2>
-          @if (attendancePct() !== null) {
-            <span class="muted">{{ '{a} of {b} present' | t: { a: d.presentToday, b: d.markedToday } }}</span>
-          }
+          @if (d.studentCount > 0) { <a routerLink="/attendance">{{ 'Open attendance' | t }}</a> }
         </div>
         <div class="classes">
           @for (c of visibleClasses(); track c.batchId) {
             <a class="class-card" [class]="c.tone" [routerLink]="c.students ? '/attendance' : '/students/quick-add'" [queryParams]="{ batch: c.batchId }">
-              <span class="class-top">
-                <strong [class.long]="c.short.length > 4">{{ c.short }}</strong>
-                @if (c.sub) { <span>{{ c.sub }}</span> }
-              </span>
+              <strong class="class-name" [class.long]="c.short.length > 4">{{ c.short }}</strong>
+              @if (c.sub) { <span class="class-sub">{{ c.sub }}</span> }
               @if (c.students) {
-                <span class="class-body">
-                  <span class="class-line"><span>{{ 'Present' | t }}</span><strong>{{ c.present === null ? ('Not marked' | t) : c.present + ' / ' + c.students }}</strong></span>
-                  <span class="meter ok"><span [style.width.%]="c.presentPct"></span></span>
-                  @if (c.feePct !== null) {
-                    <span class="class-line"><span>{{ 'Fees in' | t }}</span><strong>{{ c.feePct }}%</strong></span>
-                    <span class="meter"><span [style.width.%]="c.feePct"></span></span>
-                  }
-                </span>
+                @if (c.present === null) {
+                  <strong class="class-here">{{ (c.waiting ? 'Not marked' : 'Later today') | t }}</strong>
+                } @else {
+                  <strong class="class-here wide">{{ '{a} of {b} present' | t: { a: c.present, b: c.students } }}</strong>
+                  <strong class="class-here compact">{{ c.present }}/{{ c.students }}</strong>
+                }
+                @if (c.feePct !== null) { <span class="class-sub">{{ 'Fees in' | t }} {{ c.feePct }}%</span> }
               } @else {
-                <span class="class-body"><strong class="class-add">+ {{ 'Add students' | t }}</strong></span>
+                <strong class="class-here">+ {{ 'Add students' | t }}</strong>
               }
             </a>
           }
@@ -178,7 +206,7 @@
     @if (d.needsAttention.length > 0 || (ins()?.recentPayments?.length ?? 0) > 0) {
       <div class="lists">
         @if (d.needsAttention.length > 0) {
-          <section class="card" aria-labelledby="late-title">
+          <section class="card late-card" aria-labelledby="late-title">
             <div class="section-title">
               <h2 id="late-title">{{ 'Late the longest' | t }}</h2>
               <a routerLink="/fees">{{ 'See all' | t }}</a>
@@ -260,7 +288,6 @@
       }
     }
   } @else {
-    <div class="skeleton hero-skel"></div>
     <div class="grid-2"><div class="skeleton"></div><div class="skeleton"></div></div>
   }
 </div>

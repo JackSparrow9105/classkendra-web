@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { of, switchMap } from 'rxjs';
 import { StaffCheckinCard } from '../../shared/staff-checkin-card';
 import { environment } from '../../../environments/environment';
@@ -17,6 +17,7 @@ import { groupTone, shortGroupName } from '../../shared/group-color';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 import { I18nService, TPipe } from '../../core/i18n/i18n.service';
+import { Room, SchoolScene, skyAt } from './school-scene';
 
 /** "16:00" -> "4:00 PM" */
 function clock(hhmm: string): string {
@@ -26,10 +27,10 @@ function clock(hhmm: string): string {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, Icon, TPipe, StaffCheckinCard],
+  imports: [RouterLink, Icon, TPipe, StaffCheckinCard, SchoolScene],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.scss',
+  styleUrls: ['./dashboard.scss', './dashboard-banner.scss'],
 })
 export class Dashboard {
   private readonly dashboard = inject(DashboardService);
@@ -38,6 +39,7 @@ export class Dashboard {
   private readonly mock = inject(MockDb);
   private readonly staffAtt = inject(StaffAttendanceService);
   private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
   protected readonly centre = inject(CentreService);
   protected readonly auth = inject(AuthService);
   protected readonly labels = inject(LabelService);
@@ -49,10 +51,13 @@ export class Dashboard {
   protected readonly initials = initials;
   protected readonly monthName = monthName;
 
-  protected readonly greeting = (() => {
-    const h = new Date().getHours();
+  /** Moves on every half minute, so the greeting, the clock and the sky stay right on a screen left open. */
+  protected readonly now = signal(new Date());
+  protected readonly night = computed(() => skyAt(this.now()) === 'night');
+  protected readonly greeting = computed(() => {
+    const h = this.now().getHours();
     return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  })();
+  });
 
   protected readonly setupDone = computed(() => {
     const d = this.data();
@@ -64,16 +69,9 @@ export class Dashboard {
     return d && d.expected ? Math.round((d.collected / d.expected) * 100) : 0;
   });
 
-  protected readonly attendancePct = computed(() => {
-    const d = this.data();
-    return d && d.markedToday ? Math.round((d.presentToday / d.markedToday) * 100) : null;
-  });
-
-  protected readonly today = new Date().toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
+  protected readonly today = computed(() =>
+    this.now().toLocaleDateString(this.i18n.lang() === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' }),
+  );
 
   protected readonly ins = computed(() => this.data()?.insights ?? null);
 
@@ -84,7 +82,9 @@ export class Dashboard {
 
   /** Bars for the 6-month chart: height against the biggest month, fill = how much of that month came in. */
   protected readonly trend = computed(() => {
-    const t = this.ins()?.trend ?? [];
+    const all = this.ins()?.trend ?? [];
+    // Leave out the months before this centre started, so there are no blank bars.
+    const t = all.slice(Math.max(0, all.findIndex((m) => m.billed > 0 || m.collected > 0)));
     const max = Math.max(1, ...t.map((m) => Math.max(m.billed, m.collected)));
     return t.map((m) => {
       const top = Math.max(m.billed, m.collected);
@@ -114,18 +114,81 @@ export class Dashboard {
     const i = this.ins();
     if (!i) return [];
     const fees = new Map(i.batches.map((b) => [b.batchId, b]));
+    const open = new Set(this.openRegisters().map((c) => c.batchId));
     return i.classesToday.map((c) => {
       const f = fees.get(c.batchId);
       return {
         ...c,
         short: shortGroupName(c.name),
+        waiting: open.has(c.batchId),
         sub: [c.startTime ? clock(c.startTime) : '', c.teacher ?? ''].filter(Boolean).join(' · '),
         tone: this.toneOf(c.batchId),
-        presentPct: c.present !== null && c.students ? Math.round((c.present / c.students) * 100) : 0,
         feePct: f?.billed ? Math.min(100, Math.round((f.collected / f.billed) * 100)) : null,
       };
     });
   });
+
+  /** Classes that have started (an evening batch isn't "missing" in the morning) and have no register yet. */
+  private readonly openRegisters = computed(() => {
+    const now = this.now().toTimeString().slice(0, 5);
+    return (this.ins()?.classesToday ?? []).filter((c) => c.present === null && c.students > 0 && (!c.startTime || c.startTime.slice(0, 5) <= now));
+  });
+
+  // ---------- The school drawing ----------
+
+  /** One window per class. More than 24 classes in a school: one window per standard, lit when all its sections are marked. */
+  protected readonly rooms = computed<Room[]>(() => {
+    const i = this.ins();
+    if (!i) return [];
+    const open = new Set(this.openRegisters().map((c) => c.batchId));
+    const rooms: Room[] = i.classesToday
+      .filter((c) => c.students > 0)
+      .map((c) => ({ id: c.batchId, name: shortGroupName(c.name), state: c.present !== null ? 'marked' : open.has(c.batchId) ? 'open' : 'later' }));
+    if (rooms.length === 0) return i.batches.slice(0, 24).map((b) => ({ id: b.batchId, name: shortGroupName(b.name), state: 'off' }));
+    if (rooms.length <= 24) return rooms;
+    const groups = new Map<string, Room>();
+    const rank = { open: 0, later: 1, marked: 2, off: 3 };
+    for (const r of rooms) {
+      const name = /^(\d+)[A-Z]$/.exec(r.name)?.[1] ?? r.name.split(' · ')[0]!;
+      const g = groups.get(name);
+      if (!g || rank[r.state] < rank[g.state]) groups.set(name, { ...r, name });
+    }
+    return [...groups.values()].slice(0, 24);
+  });
+
+  /** "110 of 120 present so far. 2 registers are still to be marked." */
+  protected readonly dayLine = computed(() => {
+    const d = this.data();
+    const classes = (this.ins()?.classesToday ?? []).filter((c) => c.students > 0);
+    const t = (k: string, p?: Record<string, string | number>) => this.i18n.t(k, p);
+    if (!d || !this.ins()) return '';
+    if (classes.length === 0) return t('No classes today.');
+    const open = this.openRegisters().length;
+    const marked = classes.filter((c) => c.present !== null).length;
+    const waiting = classes.length - marked - open;
+    const left = open === 1 ? t('1 register is still to be marked.') : open > 1 ? t('{n} registers are still to be marked.', { n: open }) : '';
+    if (marked === 0) {
+      if (left) return left;
+      const first = classes.map((c) => c.startTime ?? '').sort()[0];
+      return first ? t('The first class starts at {time}.', { time: clock(first) }) : '';
+    }
+    const here = t('{a} of {b} students are present.', { a: d.presentToday, b: d.markedToday });
+    return `${here} ${left || (waiting > 0 ? '' : t('All registers are marked.'))}`.trim();
+  });
+
+  /** The yellow button on the banner: the registers still open, by name when there are one or two. */
+  protected readonly markButton = computed(() => {
+    const open = this.openRegisters();
+    if (open.length === 0) return null;
+    const names = open.map((c) => shortGroupName(c.name));
+    const text = names.length <= 2 && names.every((n) => n.length <= 4) ? this.i18n.t('Mark {names}', { names: names.join(', ') }) : this.i18n.t('Mark attendance');
+    return { text, batch: open[0]!.batchId };
+  });
+
+  protected openRoom(batchId: string): void {
+    this.router.navigate(['/attendance'], { queryParams: { batch: batchId } });
+  }
+
   protected readonly visibleClasses = computed(() =>
     this.allClasses() ? this.classCards() : this.classCards().slice(0, this.classLimit),
   );
@@ -151,9 +214,7 @@ export class Dashboard {
         link: '/fees',
       });
 
-    // Only classes that have started, so an evening batch isn't "missing" in the morning.
-    const now = new Date().toTimeString().slice(0, 5);
-    const open = i.classesToday.filter((c) => c.present === null && c.students > 0 && (!c.startTime || c.startTime.slice(0, 5) <= now));
+    const open = this.openRegisters();
     if (open.length > 0)
       list.push({
         key: 'registers',
@@ -190,6 +251,22 @@ export class Dashboard {
 
   constructor() {
     this.load();
+    // Keep a screen that stays open up to date: windows light up as teachers save their registers.
+    let ticks = 0;
+    const timer = setInterval(() => {
+      this.now.set(new Date());
+      if (++ticks % 6 === 0) this.refresh();
+    }, 30_000);
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      this.now.set(new Date());
+      this.refresh();
+    };
+    document.addEventListener('visibilitychange', back);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', back);
+    });
     // Leave requests are a school feature; the status says whether this plan has it.
     if (this.auth.isOwner())
       this.staffAtt
@@ -228,6 +305,12 @@ export class Dashboard {
     this.mock.seedSample();
     this.toast.show('Sample data added');
     this.load();
+  }
+
+  /** Quiet update every 3 minutes and on coming back to the tab. If it fails, what is on screen stays. */
+  private refresh(): void {
+    if (!this.data() || document.visibilityState !== 'visible' || !this.auth.isLoggedIn()) return;
+    this.dashboard.summary().subscribe({ next: (d) => this.data.set(d), error: () => undefined });
   }
 
   protected load(): void {
