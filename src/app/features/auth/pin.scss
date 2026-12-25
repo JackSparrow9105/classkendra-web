@@ -1,16 +1,11 @@
 /* Shared by the Set PIN and Unlock screens. */
 
-.pin-page {
-  max-width: 440px;
-}
-
 .pin-head {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 14px;
-  margin-top: 12px;
 
   .intro {
     align-items: center;
@@ -97,15 +92,27 @@
 }
 
 .pin-notes {
+  list-style: none;
   margin: 0;
-  padding: 14px 16px 14px 32px;
+  padding: 16px;
   border-radius: var(--radius);
   background: var(--accent-tint);
   color: var(--accent-dark);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.45;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
+
+  li {
+    display: flex;
+    gap: 10px;
+  }
+
+  app-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
 }
 
 .pin-links {

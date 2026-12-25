@@ -7,11 +7,12 @@ import { CentreService } from '../../core/services/centre.service';
 import { initials } from '../../shared/format';
 import { ToastService } from '../../shared/toast';
 import { continueAfterLogin } from './after-login';
+import { AuthFrame } from './auth-frame';
 
 /** The PIN screen shown after 10 minutes away. 5 wrong PINs → log in with OTP again. */
 @Component({
   selector: 'app-unlock',
-  imports: [ReactiveFormsModule, TPipe],
+  imports: [ReactiveFormsModule, AuthFrame, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './unlock.html',
   styleUrls: ['./auth.scss', './pin.scss'],

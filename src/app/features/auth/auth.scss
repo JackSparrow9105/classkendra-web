@@ -1,36 +1,28 @@
+/* Shared by login, OTP and the PIN screens. The photo and page frame are in auth-frame.scss. */
 .auth {
-  max-width: 440px;
-  gap: 24px;
-  padding-top: 40px;
-}
-
-.brand {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 22px;
 }
 
-.logo {
-  width: 40px;
-  height: 40px;
-  display: block;
-  flex-shrink: 0;
+.intro h1 {
+  font-size: 27px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
-.brand-name {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
+.input-group.big {
+  height: 56px;
 
-.intro {
-  padding-top: 20px;
+  .prefix,
+  input {
+    font-size: 17px;
+    font-weight: 600;
+  }
 
-  h1 {
-    font-size: 32px;
-    line-height: 1.15;
-    font-weight: 700;
-    letter-spacing: -0.03em;
+  input::placeholder {
+    font-weight: 500;
   }
 }
 
@@ -77,13 +69,49 @@
   }
 }
 
-.otp-input {
-  height: 64px;
-  text-align: center;
-  font-size: 28px;
+/* One real input under six boxes. */
+.code-field {
+  position: relative;
+  height: 60px;
+}
+
+.code-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  font-size: 16px; // stops iOS zooming in
+  cursor: text;
+}
+
+.code-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  height: 100%;
+}
+
+.code-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: 0.5em;
-  padding-left: 0.5em;
+
+  &.bad {
+    border-color: var(--warn);
+  }
+}
+
+.code-field:focus-within .code-box.next {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
 }
 
 .resend {
@@ -97,31 +125,6 @@
 
   strong {
     color: var(--ink);
-  }
-}
-
-.lang {
-  display: flex;
-  gap: 2px;
-  background: #e9ebf3;
-  padding: 3px;
-  border-radius: 999px;
-
-  button {
-    height: 32px;
-    padding: 0 12px;
-    border: none;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-
-    &.on {
-      background: var(--surface);
-      color: var(--ink);
-    }
   }
 }
 
@@ -179,5 +182,19 @@
     font-weight: 800;
     letter-spacing: 6px;
     color: var(--ink);
+  }
+}
+
+@media (min-width: 900px) {
+  .auth {
+    gap: 26px;
+  }
+
+  .intro h1 {
+    font-size: 32px;
+  }
+
+  .benefits {
+    display: none;
   }
 }

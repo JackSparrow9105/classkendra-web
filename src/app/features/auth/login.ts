@@ -4,12 +4,13 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { Icon } from '../../shared/icon';
-import { I18nService, TPipe } from '../../core/i18n/i18n.service';
+import { TPipe } from '../../core/i18n/i18n.service';
 import { environment } from '../../../environments/environment';
+import { AuthFrame } from './auth-frame';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Icon, TPipe],
+  imports: [ReactiveFormsModule, AuthFrame, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.html',
   styleUrl: './auth.scss',
@@ -28,7 +29,6 @@ export class Login {
   protected readonly error = signal('');
   protected readonly submitted = signal(false);
 
-  protected readonly i18n = inject(I18nService);
   /** 'api' = the API sends the code on WhatsApp; 'firebase' = SMS. */
   protected readonly viaWhatsApp = environment.otpProvider === 'api';
 

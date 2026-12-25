@@ -1,9 +1,5 @@
-<div class="page page--flow auth pin-page">
-  <div class="brand">
-    <img class="logo" src="brand/classkendra-mark.svg" alt="" width="40" height="40" />
-    <span class="brand-name">ClassKendra</span>
-  </div>
-
+<app-auth-frame photo="pin" line="Your school's records stay private with a PIN">
+<div class="auth pin-page">
   <div class="pin-head">
     <span class="pin-avatar" aria-hidden="true">{{ avatar }}</span>
     <div class="intro">
@@ -46,8 +42,6 @@
     </form>
   }
 
-  <div class="spacer"></div>
-
   <div class="pin-links">
     @if (!locked()) {
       <button type="button" class="btn btn-ghost" (click)="forgot()">{{ 'Forgot PIN?' | t }}</button>
@@ -55,3 +49,4 @@
     <button type="button" class="btn btn-ghost" (click)="notMe()">{{ 'Not you? Log out' | t }}</button>
   </div>
 </div>
+</app-auth-frame>

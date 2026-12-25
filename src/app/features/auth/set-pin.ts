@@ -8,6 +8,7 @@ import { CentreService } from '../../core/services/centre.service';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 import { continueAfterLogin } from './after-login';
+import { AuthFrame } from './auth-frame';
 
 /**
  * Choose the 4-digit app PIN: after the first OTP login on a phone, after "Forgot PIN?",
@@ -15,7 +16,7 @@ import { continueAfterLogin } from './after-login';
  */
 @Component({
   selector: 'app-set-pin',
-  imports: [ReactiveFormsModule, RouterLink, Icon, TPipe],
+  imports: [ReactiveFormsModule, RouterLink, AuthFrame, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './set-pin.html',
   styleUrls: ['./auth.scss', './pin.scss'],

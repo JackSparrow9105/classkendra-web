@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
@@ -8,10 +9,11 @@ import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { Icon } from '../../shared/icon';
 import { TPipe } from '../../core/i18n/i18n.service';
 import { continueAfterLogin } from './after-login';
+import { AuthFrame } from './auth-frame';
 
 @Component({
   selector: 'app-otp',
-  imports: [ReactiveFormsModule, RouterLink, Icon, TPipe],
+  imports: [ReactiveFormsModule, RouterLink, AuthFrame, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './otp.html',
   styleUrl: './auth.scss',
@@ -31,6 +33,10 @@ export class Otp {
     validators: [Validators.required, Validators.pattern(/^\d{6}$/)],
   });
   protected readonly form = new FormGroup({ code: this.code });
+  /** What has been typed so far, one digit per box. */
+  protected readonly typed = toSignal(this.code.valueChanges, { initialValue: '' });
+  protected readonly boxes = [0, 1, 2, 3, 4, 5];
+  private readonly otpInput = viewChild<ElementRef<HTMLInputElement>>('otpInput');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly secondsLeft = signal(30);
@@ -45,6 +51,7 @@ export class Otp {
       this.router.navigateByUrl('/login');
       return;
     }
+    afterNextRender(() => this.otpInput()?.nativeElement.focus());
     const timer = setInterval(() => this.secondsLeft.update((s) => Math.max(0, s - 1)), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

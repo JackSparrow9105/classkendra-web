@@ -1,4 +1,5 @@
-<div class="page page--flow auth">
+<app-auth-frame photo="code" line="Fees, receipts and absent alerts reach parents on WhatsApp">
+<div class="auth">
   <a routerLink="/login" class="icon-btn" [attr.aria-label]="'Change number' | t"><app-icon name="chevron-left" /></a>
 
   <div class="intro">
@@ -25,9 +26,17 @@
 
   <form class="stack" [formGroup]="form" (ngSubmit)="verify()" novalidate>
     <label class="sr-only" for="otp">{{ '6-digit code' | t }}</label>
-    <input id="otp" class="input otp-input" type="text" inputmode="numeric" autocomplete="one-time-code"
-           maxlength="6" [formControl]="code" (input)="onInput()" [class.invalid]="!!error()"
-           [attr.aria-describedby]="error() ? 'otp-error' : null">
+    <!-- One real input (typing, paste and auto-fill from the message work) over six boxes. -->
+    <div class="code-field">
+      <input #otpInput id="otp" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" [formControl]="code" (input)="onInput()" [readonly]="busy()"
+             [attr.aria-invalid]="!!error()" [attr.aria-describedby]="error() ? 'otp-error' : null">
+      <div class="code-boxes" aria-hidden="true">
+        @for (i of boxes; track i) {
+          <span class="code-box" [class.next]="i === typed().length" [class.bad]="!!error()">{{ typed()[i] }}</span>
+        }
+      </div>
+    </div>
     @if (error()) {
       <span class="error-text" id="otp-error" role="alert">{{ error() | t }}</span>
     }
@@ -56,3 +65,4 @@
     }
   </div>
 </div>
+</app-auth-frame>

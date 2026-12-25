@@ -1,4 +1,5 @@
-<div class="page page--flow auth pin-page">
+<app-auth-frame photo="pin" line="Your school's records stay private with a PIN">
+<div class="auth pin-page">
   @if (changing) {
     <a routerLink="/settings" class="icon-btn" [attr.aria-label]="'Back' | t"><app-icon name="chevron-left" /></a>
   }
@@ -36,13 +37,11 @@
     }
   </form>
 
-  <div class="spacer"></div>
-
   <ul class="pin-notes">
-    <li>{{ 'Asked after 10 minutes away from the app.' | t }}</li>
-    <li>{{ "Forgot it? Tap “Forgot PIN?” and log in with OTP." | t }}</li>
+    <li><app-icon name="clock" [size]="18" />{{ 'Asked after 10 minutes away from the app.' | t }}</li>
+    <li><app-icon name="info" [size]="18" />{{ "Forgot it? Tap “Forgot PIN?” and log in with OTP." | t }}</li>
     @if (auth.pinRequired()) {
-      <li>{{ 'Needed for owners and office staff because the app shows fees.' | t }}</li>
+      <li><app-icon name="lock" [size]="18" />{{ 'Needed for owners and office staff because the app shows fees.' | t }}</li>
     }
   </ul>
 
@@ -50,3 +49,4 @@
     <button type="button" class="btn btn-ghost block" (click)="skip()">{{ 'Skip for now' | t }}</button>
   }
 </div>
+</app-auth-frame>
