@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page page--cols">
   <header class="page-head">
     <div class="row">
       <a routerLink="/dashboard" class="icon-btn mobile-only no-print" aria-label="Back"><app-icon name="chevron-left" /></a>
@@ -75,9 +75,9 @@
     </section>
 
     @if (r.payments.length > 0) {
-      <section class="stack">
+      <section class="stack span">
         <h2 class="h2">Receipts</h2>
-        <div class="card card--list">
+        <div class="card card--list list-cols">
           @for (p of receipts(); track p.id) {
             <a class="list-row row-link" [routerLink]="['/receipts', p.id]">
               <div class="list-main">

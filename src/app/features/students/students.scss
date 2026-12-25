@@ -263,6 +263,7 @@
 
 /* Quick-add table: one student per row, typed like a spreadsheet */
 .qa-wrap {
+  position: relative;
   padding: 0;
   overflow-x: auto;
 }

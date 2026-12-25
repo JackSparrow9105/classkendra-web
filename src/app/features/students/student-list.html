@@ -71,7 +71,7 @@
     </div>
   } @else {
     <span class="count muted">{{ '{n} students' | t: { n: total() } }}</span>
-    <div class="card card--list">
+    <div class="card card--list list-cols">
       @for (s of list(); track s.id) {
         @if (auth.isTeacher()) {
           <a class="list-row row-link" [routerLink]="['/students', s.id]">

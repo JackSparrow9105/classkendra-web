@@ -77,7 +77,7 @@
       </div>
     }
 
-    <div class="stack" style="gap: 8px">
+    <div class="stack tiles" style="gap: 8px">
       @for (s of students(); track s.id) {
         <button type="button" class="att-row" [class.absent]="absent().has(s.id)" [class.late]="late().has(s.id)" (click)="toggle(s.id)">
           <span class="att-avatar">{{ initials(s.name) }}</span>

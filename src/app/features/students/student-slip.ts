@@ -22,7 +22,7 @@ type SlipKind = 'statement' | 'due' | 'nodues';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../receipts/receipt.scss'],
   template: `
-    <div class="page">
+    <div class="page page--paper">
       <header class="page-head no-print">
         <div class="row">
           <a [routerLink]="['/students', id()]" [queryParams]="{ tab: 'slips' }" class="icon-btn" aria-label="Back to student"><app-icon name="chevron-left" /></a>

@@ -27,7 +27,7 @@ interface Choice {
   imports: [FormsModule, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page page--cols">
       <header class="page-head">
         <div class="row">
           <a routerLink="/settings" class="icon-btn" aria-label="Back to settings"><app-icon name="chevron-left" /></a>
@@ -57,7 +57,7 @@ interface Choice {
 
       <div class="card card--list">
         @for (c of choices; track c.kind) {
-          <button type="button" class="list-row link-row" [disabled]="busy() !== null" (click)="download(c)">
+          <button type="button" class="list-row row-btn" [disabled]="busy() !== null" (click)="download(c)">
             <span class="avatar accent"><app-icon [name]="busy() === c.kind ? 'clock' : 'download'" [size]="18" /></span>
             <span class="list-main">
               <span class="list-title">{{ c.title }}</span>

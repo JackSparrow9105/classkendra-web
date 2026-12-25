@@ -74,6 +74,11 @@
 
 .live-skel { height: 340px; border-radius: 24px; }
 
+/* Very wide screens: a bigger building, so the sky is not empty. */
+@container live (min-width: 1300px) {
+  .live-scene { --art: 350px; height: 390px; }
+}
+
 /* The sidebar already shows the school name and the plan. */
 @media (min-width: 960px) {
   .live-top { display: none; }

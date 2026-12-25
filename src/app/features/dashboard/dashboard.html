@@ -127,7 +127,7 @@
               <div>
                 <span class="money-label">{{ 'Still pending' | t }}</span>
                 <span class="money-side">{{ rupees(d.pending) }}</span>
-                <span class="money-label">{{ '{n} students' | t: { n: d.pendingCount } }}</span>
+                <span class="money-label">{{ (d.pendingCount === 1 ? '1 student' : '{n} students') | t: { n: d.pendingCount } }}</span>
               </div>
             }
           </div>
@@ -142,6 +142,11 @@
                 </li>
               }
             </ol>
+          } @else if (ins(); as i) {
+            <div class="mini">
+              <a routerLink="/fees"><span class="money-label">{{ 'Due this week' | t }}</span><strong>{{ rupees(d.dueThisWeek) }}</strong></a>
+              <a routerLink="/reports"><span class="money-label">{{ 'Paid by UPI / online' | t }}</span><strong>{{ i.digitalSharePct }}%</strong></a>
+            </div>
           }
         </section>
 
@@ -225,7 +230,7 @@
               </div>
             }
             <div class="late-foot">
-              @if (ins(); as i) { <span class="muted">{{ '{n} students owe {amount}' | t: { n: i.overdueCount, amount: rupees(i.overdue) } }}</span> }
+              @if (ins(); as i) { <span class="muted">{{ (i.overdueCount === 1 ? '1 student owes {amount}' : '{n} students owe {amount}') | t: { n: i.overdueCount, amount: rupees(i.overdue) } }}</span> }
               <button type="button" class="btn btn-soft" [disabled]="reminding()" (click)="remindAll()">
                 <app-icon name="whatsapp" [size]="18" /> {{ (reminding() ? 'Sending…' : 'Remind all on WhatsApp') | t }}
               </button>
@@ -264,16 +269,18 @@
             <strong>{{ d.studentCount }}</strong>
             <span class="muted">{{ i.newThisMonth > 0 ? '+' + i.newThisMonth + ' ' + ('new admissions this month' | t) : ('No new admissions this month' | t) }}</span>
           </a>
+          @if (trend().length > 1) {
           <a routerLink="/fees">
             <span class="muted">{{ 'Due this week' | t }}</span>
             <strong>{{ rupees(d.dueThisWeek) }}</strong>
-            <span class="muted">{{ '{n} students' | t: { n: d.dueThisWeekCount } }}</span>
+            <span class="muted">{{ (d.dueThisWeekCount === 1 ? '1 student' : '{n} students') | t: { n: d.dueThisWeekCount } }}</span>
           </a>
           <a routerLink="/reports">
             <span class="muted">{{ 'Paid by UPI / online' | t }}</span>
             <strong>{{ i.digitalSharePct }}%</strong>
             <span class="muted">{{ 'of {month} payments' | t: { month: monthName(d.month) } }}</span>
           </a>
+          }
           <a routerLink="/messages">
             <span class="muted">{{ 'WhatsApp messages' | t }}</span>
             <strong>{{ i.messagesThisMonth }}</strong>

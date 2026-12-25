@@ -7,7 +7,7 @@
   </header>
   <p class="page-sub" style="margin-top: -8px">For students already studying here. We need each student's name, parent's WhatsApp number and {{ labels.l().groupLower }}. They are not charged an admission fee and parents get no message.</p>
 
-  <div class="stack" role="radiogroup" aria-label="How do you want to add students?">
+  <div class="stack tiles" role="radiogroup" aria-label="How do you want to add students?">
     @for (o of options; track o.id) {
       <button type="button" class="option" role="radio" [class.on]="method() === o.id"
               [attr.aria-checked]="method() === o.id" (click)="method.set(o.id)">

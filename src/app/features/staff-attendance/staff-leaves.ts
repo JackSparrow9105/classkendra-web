@@ -15,7 +15,7 @@ import { ToastService } from '../../shared/toast';
   imports: [FormsModule, RouterLink, Icon, BottomSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page page--cols">
       <header class="page-head">
         <div class="row">
           <a routerLink="/staff-attendance" class="icon-btn" aria-label="Back to staff attendance"><app-icon name="chevron-left" /></a>

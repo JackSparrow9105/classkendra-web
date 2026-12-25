@@ -58,7 +58,7 @@
       </div>
     }
 
-    <div class="stack">
+    <div class="stack tiles">
       @for (r of rows(); track r.studentId) {
         <button type="button" class="due-card" (click)="open(r)">
           <span class="avatar" [class.warn]="r.maxDaysLate > 0" [class.ok]="r.pending === 0">{{ initials(r.studentName) }}</span>

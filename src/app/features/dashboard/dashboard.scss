@@ -113,6 +113,28 @@
 
 .now .bar > span { background: var(--sun); }
 
+/* A new centre has no months to compare yet: two figures instead of the chart. */
+.mini {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+
+  a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--side-hover);
+    color: #fff;
+    text-decoration: none;
+  }
+
+  strong { font-size: 22px; line-height: 1.3; }
+}
+
 /* ---------- To do ---------- */
 .todo { display: flex; flex-direction: column; padding: 18px 20px 20px; }
 .section-title .muted { font-size: 13px; font-weight: 500; }
@@ -176,6 +198,9 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 12px;
 }
+
+/* Up to three classes: normal tiles, not one stretched across the page. */
+.classes:not(:has(> :nth-child(4))) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 
 .class-card {
   display: flex;
@@ -366,8 +391,8 @@
   .lists .person:nth-of-type(n + 4) { display: none; }
   .class-here.compact { display: block; }
 
-  .classes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .classes:has(.long) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .classes, .classes:not(:has(> :nth-child(4))) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .classes:has(.long), .classes:has(.long):not(:has(> :nth-child(4))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .class-card { padding: 11px 12px; border-radius: 16px; }
   .class-name { font-size: 24px; &.long { font-size: 16px; } }
   .class-here { padding-top: 6px; font-size: 14px; }
@@ -381,10 +406,10 @@
   .mobile-only { display: none; }
   .desk-date { display: block; }
 
-  .page.dash { max-width: 1360px; gap: 20px; padding-top: 20px; padding-bottom: 48px; }
+  .page.dash { gap: 20px; padding-top: 20px; padding-bottom: 48px; }
   .hello .page-title { font-size: 26px; }
   .money, .todo { padding-inline: 24px; }
-  .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 20px 24px; }
+  .facts { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); padding: 20px 24px; }
   .setup-row { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
 }
 

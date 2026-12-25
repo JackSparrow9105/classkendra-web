@@ -49,7 +49,7 @@ import { ToastService } from '../../shared/toast';
       @if (coming().length) {
         <section class="stack">
           <h2 class="h2">Coming up</h2>
-          <div class="card card--list">
+          <div class="card card--list list-cols">
             @for (h of coming(); track h.id) {
               <div class="list-row">
                 <span class="avatar accent"><app-icon name="calendar-check" [size]="18" /></span>
@@ -69,7 +69,7 @@ import { ToastService } from '../../shared/toast';
       @if (past().length) {
         <section class="stack">
           <h2 class="h2">Last 30 days</h2>
-          <div class="card card--list">
+          <div class="card card--list list-cols">
             @for (h of past(); track h.id) {
               <div class="list-row">
                 <span class="avatar"><app-icon name="calendar-check" [size]="18" /></span>

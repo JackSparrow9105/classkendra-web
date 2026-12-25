@@ -11,7 +11,7 @@ import { StaffCalendar } from '../../shared/staff-calendar';
   imports: [RouterLink, Icon, StaffCalendar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page page--cols">
       <header class="page-head">
         <div class="row">
           <a routerLink="/" class="icon-btn" aria-label="Back"><app-icon name="chevron-left" /></a>

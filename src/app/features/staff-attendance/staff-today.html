@@ -70,7 +70,7 @@
 
         @if (groups().notYet.length) {
           <p class="section-label">{{ date() === today ? 'Not in yet' : 'Absent' }}</p>
-          <section class="card card--list">
+          <section class="card card--list list-cols">
             @for (r of groups().notYet; track r.userId) {
               <div class="list-row">
                 <span class="avatar">{{ initials(r.name) }}</span>
@@ -84,7 +84,7 @@
 
         @if (groups().inRows.length) {
           <p class="section-label">Checked in</p>
-          <section class="card card--list">
+          <section class="card card--list list-cols">
             @for (r of groups().inRows; track r.userId) {
               <button type="button" class="list-row row-btn" (click)="open(r)">
                 <span class="avatar">{{ initials(r.name) }}</span>
@@ -97,7 +97,7 @@
 
         @if (groups().leave.length) {
           <p class="section-label">On leave</p>
-          <section class="card card--list">
+          <section class="card card--list list-cols">
             @for (r of groups().leave; track r.userId) {
               <button type="button" class="list-row row-btn" (click)="open(r)">
                 <span class="avatar">{{ initials(r.name) }}</span>
@@ -110,7 +110,7 @@
 
         @if (groups().other.length) {
           <p class="section-label">Off today</p>
-          <section class="card card--list">
+          <section class="card card--list list-cols">
             @for (r of groups().other; track r.userId) {
               <div class="list-row">
                 <span class="avatar">{{ initials(r.name) }}</span>

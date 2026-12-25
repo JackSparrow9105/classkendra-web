@@ -42,7 +42,7 @@ import { ToastService } from '../../shared/toast';
         </div>
       }
 
-      <div class="stack">
+      <div class="stack tiles">
         @for (a of rows(); track a.id) {
           <article class="card stack" style="gap: 6px">
             <div class="row" style="gap: 10px; align-items: flex-start">

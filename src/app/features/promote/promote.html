@@ -62,7 +62,7 @@
 
     @if (loading()) { <p class="muted">Loading…</p> }
 
-    <div class="stack">
+    <div class="stack tiles">
       @for (r of rows(); track r.batch.id) {
         <section class="card row-card" [class.needs]="r.target === '' && r.students.length > 0">
           <div class="map">
