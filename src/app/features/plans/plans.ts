@@ -69,7 +69,7 @@ export class Plans {
     'Online fee collection by UPI payment link',
     'Automatic WhatsApp fee reminders and absent alerts',
     '30-day free trial',
-    'WhatsApp support from us',
+    'Phone and email support from us',
   ];
 
   constructor() {

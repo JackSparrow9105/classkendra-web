@@ -116,16 +116,14 @@ fieldset.plain {
   }
 }
 
-/* Phones: name and edit on the first line, "Student" and "Add many" below. */
-@media (max-width: 599px) {
-  .batch-card {
-    flex-wrap: wrap;
-    row-gap: 4px;
+/* Name, teachers and edit on the first line; "Teacher", "Student" and "Add many" below. */
+.batch-card {
+  flex-wrap: wrap;
+  row-gap: 4px;
 
-    .batch-text { flex-basis: 50%; }
-    .icon-btn { order: 1; }
-    .btn { order: 2; }
-  }
+  .batch-text { flex-basis: calc(100% - 120px); }   /* the rest of the line is the icon and the edit button */
+  .icon-btn { order: 1; }
+  .btn { order: 2; }
 }
 
 .batch-text {
@@ -162,6 +160,24 @@ fieldset.plain {
 
 .danger {
   color: var(--warn);
+}
+
+/* Choosing the teachers of a class: one tick box per teacher */
+.teacher-list {
+  max-height: 50vh;
+  overflow-y: auto;
+
+  .list-row {
+    gap: 12px;
+    cursor: pointer;
+  }
+
+  input {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+  }
 }
 
 /* Adding sections to a class: one row per student with the section chips */

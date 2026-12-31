@@ -3,8 +3,9 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { concat, of } from 'rxjs';
 import { catchError, toArray } from 'rxjs/operators';
-import { Batch, Student } from '../../core/models/models';
+import { Batch, BatchTeacher, Student } from '../../core/models/models';
 import { LabelService, SCHOOL_CLASSES, SECTIONS, schoolGroupName } from '../../core/labels';
+import { AuthService } from '../../core/services/auth.service';
 import { BatchService } from '../../core/services/batch.service';
 import { StudentService } from '../../core/services/student.service';
 import { CentreService } from '../../core/services/centre.service';
@@ -28,6 +29,7 @@ export class SetupBatches {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   protected readonly labels = inject(LabelService);
+  protected readonly auth = inject(AuthService);
 
   /** 'manage' when opened from Settings, otherwise it's onboarding step 2. */
   readonly mode = input<string>();
@@ -65,6 +67,19 @@ export class SetupBatches {
   protected readonly submitted = signal(false);
   protected readonly formatTime = formatTime;
 
+  /** Which teacher has which class (Settings › Classes only). null = not loaded, so nothing is shown yet. */
+  protected readonly teachers = signal<BatchTeacher[] | null>(null);
+  /** The class whose teachers are being chosen, and the teachers ticked so far. */
+  protected readonly assigning = signal<Batch | null>(null);
+  protected readonly pickedTeachers = signal<string[]>([]);
+  /** Class id → "Anita Sharma, Ravi Kumar" */
+  private readonly teacherNames = computed(() => {
+    const map = new Map<string, string>();
+    for (const t of this.teachers() ?? [])
+      for (const id of t.batchIds) map.set(id, map.has(id) ? `${map.get(id)}, ${t.name}` : t.name);
+    return map;
+  });
+
   /** Coaching batch fields */
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(60)] }),
@@ -99,6 +114,46 @@ export class SetupBatches {
       this.sections.set(b.section ? [b.section] : []);
     }
     this.editing.set(b);
+  }
+
+  protected teachersOf(b: Batch): string {
+    return this.teacherNames().get(b.id) ?? '';
+  }
+
+  protected openTeachers(b: Batch): void {
+    this.error.set('');
+    this.pickedTeachers.set((this.teachers() ?? []).filter((t) => t.batchIds.includes(b.id)).map((t) => t.id));
+    this.assigning.set(b);
+  }
+
+  protected toggleTeacher(id: string): void {
+    this.pickedTeachers.update((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  }
+
+  /** The teacher's other classes, so the owner sees who is already busy. */
+  protected otherClasses(t: BatchTeacher): string {
+    const here = this.assigning()?.id;
+    const names = this.batches().filter((b) => b.id !== here && t.batchIds.includes(b.id)).map((b) => b.name);
+    return names.length ? `Also has ${names.join(', ')}` : `No other ${this.labels.l().groupsLower}`;
+  }
+
+  protected saveTeachers(): void {
+    const batch = this.assigning();
+    if (!batch) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.batchService.setTeachers(batch.id, this.pickedTeachers()).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.assigning.set(null);
+        this.toast.show(`Teachers saved for ${batch.name}`);
+        this.loadTeachers();
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(e));
+      },
+    });
   }
 
   protected toggleSection(s: string): void {
@@ -284,6 +339,15 @@ export class SetupBatches {
     this.batchService.list().subscribe((list) => {
       this.batches.set(list);
       this.loading.set(false);
+      if (this.manage()) this.loadTeachers();
+    });
+  }
+
+  /** If this fails the page still works; it just doesn't show teachers. */
+  private loadTeachers(): void {
+    this.batchService.teachers().subscribe({
+      next: (list) => this.teachers.set(list),
+      error: () => this.teachers.set(null),
     });
   }
 }

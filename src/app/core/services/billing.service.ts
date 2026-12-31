@@ -8,7 +8,7 @@ import { CentreService } from './centre.service';
 
 export type BillingCycle = 'monthly' | 'yearly';
 
-// Demo (mock) only: the real list comes from the API's Plans table (Database/2026-11-16-new-plans.sql).
+// Demo (mock) only: the real list comes from the API's Plans table (Database/2026-12-31-school-plan-prices.sql).
 const COACHING_PLANS: Plan[] = [
   { code: 'Free', name: 'Free', students: 'Up to 25 students', monthly: 0, yearly: 0, messages: 100, maxStudents: 25 },
   { code: 'TuitionLite', name: 'Tuition Lite', students: 'Up to 50 students', monthly: 399, yearly: 3990, messages: 500, maxStudents: 50 },
@@ -18,11 +18,11 @@ const COACHING_PLANS: Plan[] = [
 ];
 
 const SCHOOL_PLANS: Plan[] = [
-  { code: 'School100', name: 'School 100', students: 'Up to 100 students', monthly: 749, yearly: 7490, messages: 300, maxStudents: 100 },
-  { code: 'School200', name: 'School 200', students: 'Up to 200 students', monthly: 999, yearly: 9990, messages: 600, popular: true, maxStudents: 200 },
-  { code: 'School300', name: 'School 300', students: 'Up to 300 students', monthly: 1299, yearly: 12990, messages: 900, maxStudents: 300 },
-  { code: 'School500', name: 'School 500', students: 'Up to 500 students', monthly: 1899, yearly: 18990, messages: 1500, maxStudents: 500 },
-  { code: 'School1000', name: 'School 1000', students: 'Up to 1,000 students', monthly: 2999, yearly: 29990, messages: 3000, maxStudents: 1000 },
+  { code: 'School100', name: 'School 100', students: 'Up to 100 students', monthly: 699, yearly: 6990, messages: 500, maxStudents: 100 },
+  { code: 'School200', name: 'School 200', students: 'Up to 200 students', monthly: 999, yearly: 9990, messages: 1000, popular: true, maxStudents: 200 },
+  { code: 'School300', name: 'School 300', students: 'Up to 300 students', monthly: 1299, yearly: 12990, messages: 1500, maxStudents: 300 },
+  { code: 'School500', name: 'School 500', students: 'Up to 500 students', monthly: 1799, yearly: 17990, messages: 2500, maxStudents: 500 },
+  { code: 'School1000', name: 'School 1000', students: 'Up to 1,000 students', monthly: 2999, yearly: 29990, messages: 5000, maxStudents: 1000 },
 ];
 
 export interface CheckoutResponse {
@@ -39,7 +39,6 @@ export class BillingService {
   /**
    * GET /billing/plans — the API returns coaching or school plans for the signed-in centre.
    * Keep prices on the server so you can change them without a release.
-   * School prices below are placeholders: confirm them with your first schools.
    */
   plans(): Observable<Plan[]> {
     if (!environment.useMock) return this.api.get<Plan[]>('billing/plans');

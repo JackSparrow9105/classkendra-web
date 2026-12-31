@@ -22,5 +22,5 @@ export class AuthFrame {
   readonly points = input<string[]>([]);
 
   protected readonly i18n = inject(I18nService);
-  protected readonly helpLink = 'https://wa.me/919161495113?text=Hi%2C%20I%20need%20help%20with%20ClassKendra%20login';
+  protected readonly helpLink = 'tel:+918810365177';
 }

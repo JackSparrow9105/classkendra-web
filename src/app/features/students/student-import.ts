@@ -8,10 +8,10 @@ import { errorMessage } from '../../core/interceptors/auth.interceptor';
 import { Icon, IconName } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 
-type Method = 'manual' | 'table' | 'file' | 'whatsapp';
+type Method = 'manual' | 'table' | 'file' | 'email';
 
-/** Your support WhatsApp number for the "send us your register" option. */
-const SUPPORT_WHATSAPP = '919999999999';
+/** Where schools send photos of their register ("Email us your register"). */
+const SUPPORT_EMAIL = 'info@classkendra.com';
 
 @Component({
   selector: 'app-student-import',
@@ -31,8 +31,13 @@ export class StudentImport {
     { id: 'table', icon: 'users', title: 'Type in a whole class', desc: 'Pick the class once, then type names and numbers row by row, like Excel.' },
     { id: 'manual', icon: 'user-plus', title: 'Add one by one', desc: 'Name, parent number and class or batch. About 15 seconds each.' },
     { id: 'file', icon: 'upload', title: 'Upload a list', desc: 'Already have your students in Excel? Save it as CSV and upload.' },
-    { id: 'whatsapp', icon: 'whatsapp', title: 'Send us your register', desc: 'Share photos of your register on WhatsApp. We enter it within 24 hours.' },
+    { id: 'email', icon: 'mail', title: 'Email us your register', desc: 'Send photos of your register by email. We enter it within 24 hours.' },
   ];
+
+  protected readonly supportEmail = SUPPORT_EMAIL;
+  protected readonly registerMailLink =
+    `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Please add my students to ClassKendra')}` +
+    `&body=${encodeURIComponent('School or centre name:\nMobile number used in ClassKendra:\n\nPhotos of my register are attached.')}`;
 
   protected readonly method = signal<Method>('table');
   protected readonly batches = signal<Batch[]>([]);
@@ -50,10 +55,6 @@ export class StudentImport {
     const m = this.method();
     if (m === 'manual') this.router.navigate(['/students/new'], { queryParams: { type: 'existing' } });
     if (m === 'table') this.router.navigate(['/students/quick-add']);
-    if (m === 'whatsapp') {
-      const text = encodeURIComponent('Hi, please add my students to ClassKendra. Sending photos of my register.');
-      window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`, '_blank', 'noopener');
-    }
   }
 
   protected async onFile(event: Event): Promise<void> {

@@ -41,7 +41,7 @@ export const HI: Record<string, string> = {
   'Attendance in a few taps': 'कुछ ही टैप में उपस्थिति',
   "See who has paid and who hasn't": 'देखिए किसने फीस दी और किसने नहीं',
   'Log in or sign up': 'लॉग इन या साइन अप करें',
-  'Need help? WhatsApp us': 'मदद चाहिए? WhatsApp करें',
+  'Need help? Call': 'मदद चाहिए? कॉल करें',
   'Fees, receipts and absent alerts reach parents on WhatsApp': 'फीस, रसीद और अनुपस्थिति की सूचना अभिभावकों को WhatsApp पर मिलती है',
   "Your school's records stay private with a PIN": 'PIN से आपके स्कूल का रिकॉर्ड सुरक्षित रहता है',
   'Your mobile number': 'आपका मोबाइल नंबर',

@@ -673,6 +673,13 @@ export interface RecordPaymentRequest {
   keepExtra?: boolean;
 }
 
+/** GET /batches/teachers: a teacher and the batches / classes they have. */
+export interface BatchTeacher {
+  id: string;
+  name: string;
+  batchIds: string[];
+}
+
 export interface StaffMember {
   id: string;
   name: string;

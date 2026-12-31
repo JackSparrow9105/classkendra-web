@@ -85,9 +85,17 @@ export class Messages {
       this.studentId();
       this.load();
     });
-    // Delivery updates arrive over time (provider webhook), so refresh while the page is open.
-    const timer = setInterval(() => this.load(), 5000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    // Delivery updates arrive over time (provider webhook), so refresh while the page is on screen.
+    // Not in a background tab: every refresh keeps the API and the database awake.
+    const refresh = () => {
+      if (document.visibilityState === 'visible') this.load();
+    };
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    });
   }
 
   protected more(): void {

@@ -76,7 +76,7 @@ The API must enforce these too (filter by the teacher's `batchIds`); the UI hidi
 | Setup (2 steps) | `/setup/centre`, `/setup/batches` | Coaching or school, details, then batches or classes with sections |
 | Dashboard | `/dashboard` | "Finish setting up" checklist until students and fees exist, then collected / pending / late fees; trial badge |
 | Students | `/students`, `/students/new`, `/students/:id` | Search, batch filter, "Save and add another", contact picker on Android |
-| Add students other ways | `/students/import` | One by one (default), CSV upload, or "send us your register" on WhatsApp |
+| Add students other ways | `/students/import` | One by one (default), CSV upload, or email us your register |
 | Fee setup | `/fees/setup` | Fee heads (frequency, everyone or opted-in, amount per batch/class), due day, session start, reminders, message preview |
 | Fees | `/fees` | One row per student; Pending / Paid / All, month, class filter; tick which heads were paid; "Remind all" |
 | Student page | `/students/:id` | Balance, discounts, every fee this session, receipts; record payment or remind |
@@ -161,6 +161,4 @@ src/environments/environment.ts  ← useMock + apiUrl
 ## Before going live
 
 - Remove `core/mock` and the demo-only bits (sample data button, reset demo data, OTP hint).
-- School plan prices in `core/services/billing.service.ts` (mock) are placeholders: confirm them with your first schools and serve real ones from the API.
-- Replace `SUPPORT_WHATSAPP` in `features/students/student-import.ts` with your number.
 - Add the Angular service worker (`ng add @angular/pwa`) so owners can install it on their phone.

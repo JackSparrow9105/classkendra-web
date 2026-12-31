@@ -32,8 +32,14 @@
           @if (b.startTime && b.endTime) {
             <span>{{ b.days }} · {{ formatTime(b.startTime) }}–{{ formatTime(b.endTime) }}</span>
           }
+          @if (manage() && teachers()) {
+            <span>{{ teachersOf(b) ? 'Teacher: ' + teachersOf(b) : 'No teacher yet' }}</span>
+          }
         </div>
         @if (manage()) {
+          @if (auth.isOwner() && teachers()) {
+            <button type="button" class="btn btn-ghost sm" [attr.aria-label]="'Choose teachers for ' + b.name" (click)="openTeachers(b)">Teacher</button>
+          }
           <a class="btn btn-ghost sm" [routerLink]="['/students/new']" [queryParams]="{ batch: b.id }"
              [attr.aria-label]="'Add a student to ' + b.name">
             <app-icon name="plus" [size]="16" [stroke]="2" /> Student
@@ -63,6 +69,38 @@
     </button>
   }
 </div>
+
+@if (assigning(); as batch) {
+  <app-bottom-sheet [title]="'Teachers for ' + batch.name" (closed)="assigning.set(null)">
+    <div class="stack">
+      @if (teachers()?.length) {
+        <p class="muted" style="margin: 0">
+          They can mark attendance for this {{ labels.l().groupLower }} and see its students. You can pick more than one.
+        </p>
+        <div class="card card--list teacher-list">
+          @for (t of teachers(); track t.id) {
+            <label class="list-row">
+              <input type="checkbox" [checked]="pickedTeachers().includes(t.id)" (change)="toggleTeacher(t.id)">
+              <span class="list-main">
+                <span class="list-title">{{ t.name }}</span>
+                <span class="list-sub">{{ otherClasses(t) }}</span>
+              </span>
+            </label>
+          }
+        </div>
+        @if (error()) { <div class="note warn" role="alert">{{ error() }}</div> }
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-primary lg" [disabled]="busy()" (click)="saveTeachers()">
+            {{ busy() ? 'Saving…' : 'Save teachers' }}
+          </button>
+        </div>
+      } @else {
+        <p class="muted" style="margin: 0">You haven't added any teachers yet. Add them under Staff, and choose their {{ labels.l().groupsLower }} there.</p>
+        <a class="btn btn-primary lg block" routerLink="/staff">Go to Staff</a>
+      }
+    </div>
+  </app-bottom-sheet>
+}
 
 @if (editing(); as current) {
   <app-bottom-sheet [title]="step() === 'assign' ? 'Which section?' : (current === 'new' ? 'New ' : 'Edit ') + labels.l().groupLower" (closed)="editing.set(null)">

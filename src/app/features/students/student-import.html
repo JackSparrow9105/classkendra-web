@@ -27,10 +27,13 @@
     @case ('manual') {
       <button type="button" class="btn btn-primary lg block" (click)="next()">Add first student</button>
     }
-    @case ('whatsapp') {
-      <button type="button" class="btn btn-primary lg block" (click)="next()">
-        <app-icon name="whatsapp" [size]="18" /> Open WhatsApp
-      </button>
+    @case ('email') {
+      <section class="card stack" style="gap: 14px">
+        <span>Attach clear photos of your register and send them to <strong>{{ supportEmail }}</strong>. Write your school's name and the mobile number you use in ClassKendra.</span>
+        <a class="btn btn-primary lg block" [href]="registerMailLink">
+          <app-icon name="mail" [size]="18" /> Write email
+        </a>
+      </section>
     }
     @case ('file') {
       <section class="card stack" style="gap: 14px">

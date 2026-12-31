@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { MockDb } from '../mock/mock-db';
-import { Batch } from '../models/models';
+import { Batch, BatchTeacher } from '../models/models';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 
@@ -96,6 +96,29 @@ export class BatchService {
       }
     });
     return this.mock.respond({ batches: created, moved });
+  }
+
+  /** GET /batches/teachers — every teacher and the batches they have (owner and office staff). */
+  teachers(): Observable<BatchTeacher[]> {
+    if (!environment.useMock) return this.api.get<BatchTeacher[]>('batches/teachers');
+    const rows = this.mock.snapshot.staff
+      .filter((m) => m.role === 'Teacher')
+      .map(({ id, name, batchIds }) => ({ id, name, batchIds }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return this.mock.respond(rows, 150);
+  }
+
+  /** PUT /batches/{id}/teachers — owner only. The teachers' other batches don't change. */
+  setTeachers(id: string, teacherIds: string[]): Observable<void> {
+    if (!environment.useMock) return this.api.put<void>(`batches/${id}/teachers`, { teacherIds });
+    this.mock.update((s) =>
+      s.staff.forEach((m) => {
+        if (m.role !== 'Teacher') return;
+        const others = m.batchIds.filter((b) => b !== id);
+        m.batchIds = teacherIds.includes(m.id) ? [...others, id] : others;
+      }),
+    );
+    return this.mock.respond(undefined);
   }
 
   /** DELETE /batches/{id} — the API should refuse if students are still in it. */
